@@ -79,9 +79,9 @@ struct LampPreset {
 
 struct UserProfile {
     char    login[25]       = "monster";
-    char    displayName[33] = "Timofey";
-    uint8_t avatarId        = 0;  // 0..5 неоновые аватары
-    uint8_t canSkin         = 0;  // 0=Zero Sugar, 1=Original, 2=Ultra Violet, 3=Mango, 4=Pipeline
+    char    displayName[33] = "name";
+    uint8_t avatarId        = 0;
+    uint8_t canSkin         = 0;
 };
 
 struct LampState {

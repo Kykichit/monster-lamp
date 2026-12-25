@@ -273,7 +273,11 @@ void loadSettings() {
 
     // Профиль и авторизация (дефолт из коробки: monster / monster123)
     String lg = prefs.getString("alogin", "monster");
-    String dn = prefs.getString("pname", "Тимофей");
+    String dn = prefs.getString("pname", "name");
+    if (dn.length() == 0 || dn == "Тимофей" || dn == "Timofey") {
+        dn = "name";
+        prefs.putString("pname", "name");
+    }
     strncpy(profile.login, lg.c_str(), sizeof(profile.login) - 1);
     strncpy(profile.displayName, dn.c_str(), sizeof(profile.displayName) - 1);
     profile.avatarId = prefs.getUChar("pava", 0);
