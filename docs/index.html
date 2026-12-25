@@ -3,561 +3,831 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#040604">
+<meta name="theme-color" content="#0c0d16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Monster">
+<meta name="apple-mobile-web-app-title" content="Smooth">
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
 <link rel="apple-touch-icon" href="./icon.svg">
-<title>MONSTER LAMP — Smart Cloud</title>
+<title>Smooth — Personal Space & Ambient Light</title>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <style>
 :root{
-  --bg:#040604;
-  --surface:rgba(15,21,15,0.78);
-  --surface-solid:#0d130d;
-  --surface2:rgba(255,255,255,0.04);
-  --border:rgba(255,255,255,0.085);
-  --accent:#39ff14;
-  --accent-rgb:57,255,20;
-  --text:#f3faf3;
-  --muted:#849b84;
-  --danger:#ff4757;
-  --amber:#ffa502;
+  --accent:#9b87f5;
+  --accent-rgb:155,135,245;
+  --glass:rgba(20,21,32,0.62);
+  --glass-elev:rgba(30,32,48,0.72);
+  --glass-tile:rgba(255,255,255,0.055);
+  --glass-tile-hover:rgba(255,255,255,0.095);
+  --rim:rgba(255,255,255,0.14);
+  --rim-top:rgba(255,255,255,0.24);
+  --fg:#f5f6fa;
+  --muted:rgba(235,238,250,0.6);
+  --shadow:0 18px 46px rgba(0,0,0,0.48);
+  --spring:cubic-bezier(0.22,1.28,0.36,1);
+  --wall-blur:0px;
+  --wall-dim:0.28;
 }
+html.light-theme{
+  --glass:rgba(246,247,252,0.66);
+  --glass-elev:rgba(255,255,255,0.82);
+  --glass-tile:rgba(15,18,32,0.05);
+  --glass-tile-hover:rgba(15,18,32,0.09);
+  --rim:rgba(15,18,32,0.11);
+  --rim-top:rgba(255,255,255,0.85);
+  --fg:#141624;
+  --muted:rgba(20,22,36,0.58);
+  --shadow:0 16px 40px rgba(18,22,42,0.14);
+}
+html.calm-motion{--spring:cubic-bezier(0.2,0.8,0.2,1)}
+
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
-html,body{background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+html,body{min-height:100vh;color:var(--fg);overflow-x:hidden}
 body{
-  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',Roboto,sans-serif;
+  font-family:'Segoe UI Variable Display','Segoe UI',-apple-system,BlinkMacSystemFont,Inter,Roboto,sans-serif;
+  background:#0b0c14;
+  max-width:480px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top,10px) + 8px) 14px calc(env(safe-area-inset-bottom,12px) + 88px);
+  position:relative;
+}
+
+/* ==================== ФОН / WALLPAPER LAYER ("It wears your wallpaper") ==================== */
+.wall-layer{
+  position:fixed;inset:0;z-index:-3;
+  background-size:cover;background-position:center;
+  transition:background .5s ease,filter .3s ease;
+  filter:blur(var(--wall-blur));
+  transform:scale(1.04);
+}
+.wall-dimmer{
+  position:fixed;inset:0;z-index:-2;
+  background:rgba(6,7,14,var(--wall-dim));
+  pointer-events:none;transition:background .3s;
+}
+html.light-theme .wall-dimmer{background:rgba(255,255,255,calc(var(--wall-dim) * 0.75))}
+
+/* 6 шелковистых пресетов обоев в стиле Windows 11 Smooth */
+.wall-0{
   background:
-    radial-gradient(ellipse 90% 42% at 50% -8%, rgba(var(--accent-rgb),0.18), transparent 65%),
-    radial-gradient(circle at 90% 90%, rgba(var(--accent-rgb),0.06), transparent 45%),
-    var(--bg);
-  max-width:460px;margin:0 auto;
-  padding:calc(env(safe-area-inset-top,10px) + 6px) 15px calc(env(safe-area-inset-bottom,14px) + 92px);
+    radial-gradient(120% 70% at 15% 20%,#3c2a85 0%,transparent 58%),
+    radial-gradient(110% 80% at 88% 30%,#65379b 0%,transparent 55%),
+    radial-gradient(130% 90% at 50% 95%,#241b57 0%,#0b0b18 72%);
+}
+.wall-1{
+  background:
+    radial-gradient(100% 55% at 50% 8%,#14b8a6 0%,transparent 55%),
+    radial-gradient(90% 60% at 82% 18%,#6366f1 0%,transparent 60%),
+    radial-gradient(120% 80% at 20% 35%,#10b981 0%,transparent 52%),
+    linear-gradient(180deg,#081521 0%,#090d16 100%);
+}
+.wall-2{
+  background:
+    radial-gradient(115% 70% at 20% 15%,#9d4edd 0%,transparent 58%),
+    radial-gradient(105% 75% at 85% 45%,#ff6b6b 0%,transparent 58%),
+    radial-gradient(120% 90% at 45% 95%,#3c1642 0%,#100917 75%);
+}
+.wall-3{
+  background:
+    radial-gradient(120% 75% at 18% 15%,#f9a8d4 0%,transparent 60%),
+    radial-gradient(110% 75% at 85% 25%,#fed7aa 0%,transparent 60%),
+    linear-gradient(160deg,#f3e8ff 0%,#fce7f3 50%,#e0e7ff 100%);
+}
+.wall-4{
+  background:
+    radial-gradient(110% 65% at 75% 15%,#0ea5e9 0%,transparent 58%),
+    radial-gradient(110% 75% at 20% 50%,#1d4ed8 0%,transparent 62%),
+    linear-gradient(180deg,#071326 0%,#060913 100%);
+}
+.wall-5{
+  background:
+    radial-gradient(90% 55% at 50% 0%,rgba(255,255,255,0.08) 0%,transparent 60%),
+    linear-gradient(180deg,#14161f 0%,#090a0f 100%);
 }
 
-/* ==================== ЭКРАН ВХОДА MONSTER ID ==================== */
-.auth-screen{
-  min-height:86vh;display:flex;flex-direction:column;justify-content:center;
-  animation:fadeUp .3s cubic-bezier(.16,1,.3,1);
+/* ==================== СТЕКЛЯННЫЕ ОСТРОВА SMOOTH (Mica + Specular Rim + Radial Click) ==================== */
+.island{
+  background:var(--glass);
+  backdrop-filter:blur(28px) saturate(165%);
+  -webkit-backdrop-filter:blur(28px) saturate(165%);
+  border:1px solid var(--rim);
+  box-shadow:inset 0 1px 0 var(--rim-top), var(--shadow);
+  border-radius:22px;
+  padding:15px;
+  margin-bottom:12px;
+  position:relative;
+  overflow:hidden;
+  transition:transform .26s var(--spring), border-color .2s;
 }
-@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.auth-card{
-  background:linear-gradient(180deg,rgba(18,26,18,0.88),rgba(8,11,8,0.95));
-  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
-  border:1px solid rgba(var(--accent-rgb),0.24);
-  border-radius:28px;padding:24px 20px 22px;
-  box-shadow:0 24px 60px rgba(0,0,0,.85), 0 0 40px rgba(var(--accent-rgb),0.08);
-  text-align:center;position:relative;overflow:hidden;
+.ripple-spot{
+  position:absolute;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(255,255,255,0.24) 0%,transparent 68%);
+  transform:translate(-50%,-50%) scale(0.2);
+  opacity:1;animation:spotSpread .55s ease-out forwards;
 }
-.auth-can-preview{
-  width:116px;height:154px;margin:0 auto 12px;border-radius:20px;overflow:hidden;
-  position:relative;background:#000;
-  box-shadow:0 10px 30px rgba(0,0,0,.9), 0 0 28px rgba(var(--accent-rgb),0.22);
-}
-.auth-can-preview img{width:100%;height:100%;object-fit:cover;display:block}
-.auth-can-preview .tint{
-  position:absolute;inset:0;mix-blend-mode:multiply;
-  background:linear-gradient(180deg,#39ff14,#0ea800);
-  animation:authPulse 3.2s ease-in-out infinite;
-}
-@keyframes authPulse{0%,100%{opacity:.95}50%{opacity:.45}}
-.auth-title{font-size:22px;font-weight:900;letter-spacing:1.2px;margin-bottom:4px}
-.auth-title span{color:var(--accent);text-shadow:0 0 16px rgba(var(--accent-rgb),.6)}
-.auth-sub{font-size:12.5px;color:var(--muted);margin-bottom:18px;line-height:1.4}
+@keyframes spotSpread{to{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
 
-.field{position:relative;margin-bottom:11px;text-align:left}
-.field-lbl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin:0 0 5px 4px;display:block}
+/* ==================== WINDOWS 11 SMOOTH LOCK SCREEN (ВХОД) ==================== */
+.lock-screen{
+  min-height:88vh;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;animation:fadeSlide .35s var(--spring);
+}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+.lock-clock{font-size:56px;font-weight:700;letter-spacing:-1.8px;line-height:1;margin-bottom:4px;font-variant-numeric:tabular-nums}
+.lock-date{font-size:13.5px;color:var(--muted);font-weight:600;margin-bottom:22px}
+.lock-card{width:100%;max-width:390px;padding:24px 20px}
+.sticker-frame{
+  width:88px;height:88px;margin:0 auto 12px;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .3s var(--spring);cursor:pointer;
+}
+.sticker-frame:active{transform:scale(.9) rotate(-4deg)}
+.sticker-img{width:100%;height:100%;object-fit:cover;display:block}
+.st-shape-squircle .sticker-img{border-radius:24px;border:1.5px solid var(--rim-top);box-shadow:0 10px 26px rgba(0,0,0,.38)}
+.st-shape-circle .sticker-img{border-radius:50%;border:1.5px solid var(--rim-top);box-shadow:0 10px 26px rgba(0,0,0,.38)}
+.st-shape-free .sticker-img{border-radius:10px;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
+
+.field{position:relative;margin-bottom:10px;text-align:left}
+.lbl{font-size:11px;font-weight:650;color:var(--muted);margin:0 0 5px 4px;display:block}
 .inp{
-  width:100%;padding:14px 42px 14px 15px;border-radius:15px;
-  border:1px solid var(--border);background:rgba(0,0,0,0.52);
-  color:#fff;font-size:15px;font-weight:600;outline:none;transition:.18s;
+  width:100%;padding:12.5px 38px 12.5px 14px;border-radius:14px;
+  border:1px solid var(--rim);background:var(--glass-tile);
+  color:var(--fg);font-size:14.5px;font-weight:550;outline:none;transition:.18s;
 }
-.inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.14)}
-.eye{
-  position:absolute;right:12px;bottom:11px;background:none;border:none;
-  color:var(--muted);font-size:17px;cursor:pointer;padding:4px;
-}
-.auth-row{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 16px;font-size:12.5px;color:var(--muted)}
-.chk-inline{display:flex;align-items:center;gap:8px;cursor:pointer}
-.chk-inline input{accent-color:var(--accent);width:17px;height:17px}
+.inp::placeholder{color:var(--muted);opacity:.7}
+.inp:focus{border-color:var(--accent);background:var(--glass-tile-hover);box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.18)}
+.eye{position:absolute;right:10px;bottom:9px;background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:4px}
 
-.btn-primary{
-  width:100%;padding:15px;border-radius:16px;border:none;
-  background:linear-gradient(135deg,var(--accent),#17c900);
-  color:#031203;font-size:15px;font-weight:900;letter-spacing:.6px;
-  cursor:pointer;box-shadow:0 8px 24px rgba(var(--accent-rgb),0.32);
-  transition:transform .12s,box-shadow .18s;
+.btn-accent{
+  width:100%;padding:13px 16px;border-radius:14px;border:1px solid rgba(255,255,255,0.22);
+  background:linear-gradient(135deg,var(--accent),rgba(var(--accent-rgb),0.78));
+  color:#fff;font-size:14px;font-weight:700;cursor:pointer;
+  box-shadow:0 8px 24px rgba(var(--accent-rgb),0.32);
+  transition:transform .18s var(--spring),filter .15s;position:relative;overflow:hidden;
 }
-.btn-primary:active{transform:scale(.975)}
-.btn-primary:disabled{opacity:.55;cursor:wait}
-.auth-err{
-  margin-top:12px;padding:10px 12px;border-radius:13px;
-  background:rgba(255,71,87,.12);border:1px solid rgba(255,71,87,.35);
-  color:#ff8a93;font-size:12.5px;font-weight:600;display:none;line-height:1.4;
+.btn-accent:active{transform:scale(.97)}
+.btn-soft{
+  padding:9px 13px;border-radius:12px;border:1px solid var(--rim);
+  background:var(--glass-tile);color:var(--fg);font-size:12.5px;font-weight:650;
+  cursor:pointer;transition:transform .16s var(--spring),background .15s;
 }
+.btn-soft:hover{background:var(--glass-tile-hover)}
+.btn-soft:active{transform:scale(.95)}
+.btn-soft.active{border-color:var(--accent);background:rgba(var(--accent-rgb),0.2);color:var(--fg)}
 
-/* ==================== ШАПКА ПРИЛОЖЕНИЯ ==================== */
-.top-bar{
-  display:flex;align-items:center;justify-content:space-between;
-  padding:6px 2px 14px;
-}
-.user-pill{
-  display:flex;align-items:center;gap:10px;cursor:pointer;
-}
-.ava-badge{
-  width:38px;height:38px;border-radius:13px;
-  background:linear-gradient(135deg,rgba(var(--accent-rgb),.22),rgba(var(--accent-rgb),.05));
-  border:1px solid rgba(var(--accent-rgb),.38);
-  display:flex;align-items:center;justify-content:center;font-size:19px;
-  box-shadow:0 0 16px rgba(var(--accent-rgb),.15);
-}
-.greet-sub{font-size:10.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.7px}
-.greet-name{font-size:15.5px;font-weight:800;color:#fff}
-.status-pill{
-  display:flex;align-items:center;gap:7px;padding:7px 12px;border-radius:99px;
-  background:var(--surface);border:1px solid var(--border);
-  backdrop-filter:blur(12px);font-size:11.5px;font-weight:800;color:var(--muted);
-}
-.s-dot{width:8px;height:8px;border-radius:50%;background:var(--danger)}
-.s-dot.on{background:var(--accent);box-shadow:0 0 10px var(--accent)}
-.s-dot.wait{background:var(--amber);box-shadow:0 0 8px var(--amber)}
-
-.offline-bar{
-  background:rgba(255,71,87,.13);border:1px solid rgba(255,71,87,.35);color:#ff9aa2;
-  padding:11px 14px;border-radius:16px;font-size:12px;font-weight:600;
-  margin-bottom:12px;display:none;line-height:1.4;
-}
-.offline-bar.show{display:block}
-
-/* ==================== КАРТОЧКИ И HERO 3D БАНКА ==================== */
-.glass-card{
-  background:var(--surface);
-  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
-  border:1px solid var(--border);border-radius:24px;
-  padding:15px;margin-bottom:13px;
-  box-shadow:0 12px 32px rgba(0,0,0,.42);
-}
-.sec-hdr{
-  font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.9px;
-  color:var(--muted);margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;
-}
-.sec-hdr b{color:var(--accent);font-weight:800}
-
-.hero-stage{
-  display:grid;grid-template-columns:142px 1fr;gap:14px;align-items:center;
-  background:linear-gradient(155deg,rgba(16,25,16,0.92),rgba(5,7,5,0.98));
-  position:relative;overflow:hidden;
-}
-.can-3d-box{
-  width:142px;height:190px;border-radius:20px;overflow:hidden;
-  position:relative;background:#000;cursor:pointer;
-  border:1px solid rgba(255,255,255,0.07);
-  box-shadow:0 12px 28px rgba(0,0,0,.9);
-  transition:transform .16s, box-shadow .3s;
-}
-.can-3d-box:active{transform:scale(.96)}
-.can-3d-img{
-  width:100%;height:100%;object-fit:cover;display:block;
-  transition:filter .28s ease;
-}
-.can-3d-tint{
-  position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none;
-  background:linear-gradient(180deg,#39ff14 0%,#39ff14 50%,#14c800 100%);
-}
-.can-3d-bloom{
-  position:absolute;inset:16% 18%;border-radius:50%;pointer-events:none;
-  background:radial-gradient(circle,#39ff14 0%,transparent 70%);
-  mix-blend-mode:screen;filter:blur(16px);opacity:.42;transition:opacity .25s;
-}
-.hero-right{display:flex;flex-direction:column;gap:10px;min-width:0}
-.pwr-toggle{
-  width:100%;padding:14px 12px;border-radius:17px;
-  border:1.5px solid rgba(var(--accent-rgb),.65);
-  background:linear-gradient(135deg,rgba(var(--accent-rgb),.22),rgba(var(--accent-rgb),.06));
-  color:#fff;font-size:14px;font-weight:900;letter-spacing:.7px;
-  cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;
-  box-shadow:0 6px 22px rgba(var(--accent-rgb),.18);transition:.18s;
-}
-.pwr-toggle.off{
-  border-color:var(--border);background:rgba(255,255,255,.03);
-  color:var(--muted);box-shadow:none;
-}
-.pwr-toggle:active{transform:scale(.97)}
-
-.mini-bento{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.bento-tile{
-  background:rgba(0,0,0,.45);border:1px solid var(--border);
-  border-radius:14px;padding:9px 10px;
-}
-.bt-lbl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase}
-.bt-val{font-size:14px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
-/* ==================== ТОЛСТЫЕ ТАЧ-КАПСУЛЫ СЛАЙДЕРОВ (iOS Style) ==================== */
-.touch-pill{
-  position:relative;height:52px;border-radius:18px;
-  background:rgba(0,0,0,.52);border:1px solid var(--border);
-  overflow:hidden;cursor:pointer;user-select:none;touch-action:none;
-  margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;
-  padding:0 16px;
-}
-.touch-pill:last-child{margin-bottom:0}
-.touch-pill-fill{
-  position:absolute;left:0;top:0;bottom:0;width:67%;
-  background:linear-gradient(90deg,rgba(var(--accent-rgb),.16),rgba(var(--accent-rgb),.42));
-  border-right:2px solid var(--accent);
-  pointer-events:none;transition:width .04s linear;
-}
-.tp-left{position:relative;z-index:2;display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:800}
-.tp-val{position:relative;z-index:2;font-size:14px;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums}
-
-/* ==================== СЕТКА ЭФФЕКТОВ ==================== */
-.fx-bento{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
-.fx-card{
-  background:rgba(0,0,0,.42);border:1px solid var(--border);border-radius:16px;
-  padding:11px 12px;color:var(--text);cursor:pointer;
-  display:flex;align-items:center;gap:10px;text-align:left;transition:.15s;
-}
-.fx-card:active{transform:scale(.97)}
-.fx-ico{
-  width:34px;height:34px;border-radius:11px;background:var(--surface2);
-  display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;
-}
-.fx-meta{min-width:0}
-.fx-title{font-size:13px;font-weight:800}
-.fx-desc{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fx-card.active{
-  border-color:var(--accent);
-  background:linear-gradient(135deg,rgba(var(--accent-rgb),.17),rgba(var(--accent-rgb),.04));
-  box-shadow:0 4px 18px rgba(var(--accent-rgb),.15);
-}
-.fx-card.active .fx-ico{background:rgba(var(--accent-rgb),.22)}
-
-/* ==================== ЦВЕТА, СТУДИЯ И ТАЙМЕР ==================== */
-.swatch-bar{display:flex;gap:9px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}
-.swatch-bar::-webkit-scrollbar{display:none}
-.sw-dot{
-  width:36px;height:36px;border-radius:12px;flex-shrink:0;cursor:pointer;
-  border:2px solid rgba(255,255,255,.18);transition:transform .12s;
-}
-.sw-dot:active{transform:scale(.88)}
-.cp-grid{display:flex;gap:9px;flex-wrap:wrap}
-.cp-pill{
-  flex:1;min-width:130px;display:flex;align-items:center;gap:9px;
-  background:rgba(0,0,0,.45);border:1px solid var(--border);
-  padding:8px 12px;border-radius:14px;font-size:12.5px;font-weight:700;cursor:pointer;
-}
-input[type=color]{-webkit-appearance:none;border:none;width:30px;height:30px;background:none;cursor:pointer}
-input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-input[type=color]::-webkit-color-swatch{border:1.5px solid rgba(255,255,255,.35);border-radius:8px}
-
-.seg-row{display:flex;gap:6px}
-.seg-btn{
-  flex:1;padding:10px 4px;border-radius:13px;border:1px solid var(--border);
-  background:rgba(0,0,0,.42);color:var(--text);font-size:12.5px;font-weight:800;cursor:pointer;
-}
-.seg-btn.active{border-color:var(--accent);background:rgba(var(--accent-rgb),.18);color:var(--accent)}
-
-.studio-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-.ring-card{background:rgba(0,0,0,.45);border:1px solid var(--border);border-radius:18px;padding:11px;text-align:center}
-.ring-svg{width:134px;height:134px;margin:6px auto 0;display:block}
-.led-node{cursor:pointer;stroke:rgba(255,255,255,.2);stroke-width:2;transition:.12s}
-
-.preset-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.pre-box{display:flex;flex-direction:column;gap:5px}
-.btn-ghost{
-  padding:10px 8px;border-radius:13px;border:1px solid var(--border);
-  background:rgba(0,0,0,.42);color:var(--text);font-size:12.5px;font-weight:800;cursor:pointer;
-}
-.btn-ghost.saved{border-color:rgba(var(--accent-rgb),.55);color:var(--accent)}
-.btn-mini{
-  padding:5px;border-radius:9px;border:none;background:rgba(255,255,255,.06);
-  color:var(--muted);font-size:10px;font-weight:800;cursor:pointer;
-}
-.btn-danger-outline{
-  width:100%;padding:13px;border-radius:15px;border:1px solid rgba(255,71,87,.4);
-  background:rgba(255,71,87,.1);color:#ff7b86;font-size:13.5px;font-weight:800;cursor:pointer;
+.err-banner{
+  margin-top:11px;padding:10px 12px;border-radius:12px;
+  background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.38);
+  color:#fca5a5;font-size:12px;display:none;line-height:1.4;
 }
 
-/* ==================== ПРОФИЛЬ И АВАТАРКИ ==================== */
-.ava-picker{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
-.ava-opt{
-  height:46px;border-radius:14px;background:rgba(0,0,0,.45);border:1.5px solid var(--border);
-  font-size:21px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+/* ==================== THE DYNAMIC TOP PILL ("One pill for whatever matters now") ==================== */
+.top-bar-wrap{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.the-pill{
+  flex:1;min-height:44px;border-radius:999px;padding:6px 14px;
+  background:var(--glass-elev);backdrop-filter:blur(28px) saturate(170%);
+  -webkit-backdrop-filter:blur(28px) saturate(170%);
+  border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--rim-top),0 10px 28px rgba(0,0,0,.32);
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  cursor:pointer;transition:transform .24s var(--spring),border-color .2s;
+  min-width:0;
 }
-.ava-opt.active{border-color:var(--accent);background:rgba(var(--accent-rgb),.2);box-shadow:0 0 14px rgba(var(--accent-rgb),.25)}
-
-.skin-picker{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:6px}
-.skin-opt{
-  padding:8px 4px;border-radius:12px;border:1.5px solid var(--border);
-  background:rgba(0,0,0,.45);color:var(--text);font-size:10.5px;font-weight:800;
-  text-align:center;cursor:pointer;
+.the-pill:active{transform:scale(.98)}
+.pill-left,.pill-right{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;white-space:nowrap}
+.pill-center{
+  display:flex;align-items:center;gap:7px;font-size:12px;font-weight:650;
+  color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
-.skin-opt.active{border-color:var(--accent);color:var(--accent)}
+.sound-bars{display:none;align-items:center;gap:2px;height:14px}
+.sound-bars.playing{display:flex}
+.sound-bars i{
+  width:2.5px;background:var(--accent);border-radius:2px;display:block;
+  animation:barWave .8s ease-in-out infinite alternate;
+}
+.sound-bars i:nth-child(1){height:5px;animation-delay:0s}
+.sound-bars i:nth-child(2){height:12px;animation-delay:.15s}
+.sound-bars i:nth-child(3){height:8px;animation-delay:.3s}
+.sound-bars i:nth-child(4){height:13px;animation-delay:.1s}
+@keyframes barWave{from{transform:scaleY(.35)}to{transform:scaleY(1.05)}}
 
-/* ==================== ПЛАВАЮЩИЙ НИЖНИЙ ДОК (Glass Dock) ==================== */
-.tab-view{display:none;animation:fadeUp .2s ease}
+.lamp-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.28);flex-shrink:0}
+.lamp-dot.on{background:#34d399;box-shadow:0 0 9px #34d399}
+.lamp-dot.off{background:#f87171}
+
+/* Модалка строки команд "Type what you mean" */
+.cmd-overlay{
+  position:fixed;inset:0;z-index:110;background:rgba(4,5,12,.52);
+  backdrop-filter:blur(8px);display:none;align-items:flex-start;justify-content:center;
+  padding:calc(env(safe-area-inset-top,12px) + 54px) 14px 14px;
+}
+.cmd-overlay.open{display:flex;animation:fadeSlide .2s var(--spring)}
+.cmd-palette{
+  width:100%;max-width:450px;background:var(--glass-elev);
+  backdrop-filter:blur(32px);border:1px solid var(--rim-top);
+  border-radius:22px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.65);
+}
+.cmd-input{
+  width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--accent);
+  background:rgba(0,0,0,.28);color:var(--fg);font-size:15px;font-weight:600;outline:none;
+}
+.cmd-preview{
+  margin-top:10px;padding:10px 12px;border-radius:13px;background:var(--glass-tile);
+  font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;
+}
+
+/* ==================== ВКЛАДКА 1: HOME PANEL (ЛИЧНЫЙ ХАБ ОТДЕЛЬНО ОТ ЛАМПЫ) ==================== */
+.tab-view{display:none;animation:fadeSlide .24s var(--spring)}
 .tab-view.active{display:block}
 
-.floating-dock{
+.greet-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.greet-text h1{font-size:21px;font-weight:750;letter-spacing:-.4px;line-height:1.2}
+.greet-text p{font-size:12.5px;color:var(--muted);margin-top:3px}
+.big-clock{font-size:26px;font-weight:300;letter-spacing:-.8px;font-variant-numeric:tabular-nums;opacity:.92}
+
+.buddy-banner{
+  margin-top:12px;padding:11px 13px;border-radius:17px;
+  background:var(--glass-tile);border:1px solid var(--rim);
+  display:flex;align-items:center;gap:13px;
+}
+.buddy-pic{width:62px;height:62px;flex-shrink:0;cursor:pointer;transition:transform .25s var(--spring)}
+.buddy-pic:active{transform:scale(1.12) rotate(5deg)}
+
+/* Календарная полоса недели Smooth (00:09 из видео) */
+.week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px}
+.day-pill{
+  padding:8px 2px;border-radius:13px;text-align:center;cursor:pointer;
+  background:var(--glass-tile);border:1px solid transparent;transition:.16s;
+}
+.day-pill .dn{font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:650}
+.day-pill .dd{font-size:14px;font-weight:750;margin-top:2px}
+.day-pill.today{background:rgba(var(--accent-rgb),0.26);border-color:var(--accent)}
+.day-pill.sel{border-color:var(--rim-top)}
+.day-pill .ev-dot{width:4px;height:4px;border-radius:50%;background:var(--accent);margin:3px auto 0;opacity:0}
+.day-pill.has-ev .ev-dot{opacity:1}
+
+/* Smooth Pill Sliders (00:06 из видео: иконка + тонкая капсула с точкой + процент справа) */
+.smooth-slider{
+  display:flex;align-items:center;gap:12px;padding:10px 14px;
+  border-radius:16px;background:var(--glass-tile);border:1px solid var(--rim);
+  touch-action:none;user-select:none;cursor:pointer;margin-bottom:9px;
+}
+.smooth-slider:last-child{margin-bottom:0}
+.ss-ico{font-size:15px;width:20px;text-align:center;flex-shrink:0}
+.ss-track{
+  flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,0.13);
+  position:relative;
+}
+html.light-theme .ss-track{background:rgba(0,0,0,0.12)}
+.ss-fill{
+  position:absolute;left:0;top:0;bottom:0;border-radius:99px;
+  background:var(--accent);box-shadow:0 0 10px rgba(var(--accent-rgb),0.55);
+}
+.ss-thumb{
+  position:absolute;top:50%;width:14px;height:14px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.45);
+  transform:translate(-50%,-50%);transition:transform .12s var(--spring);
+}
+.smooth-slider:active .ss-thumb{transform:translate(-50%,-50%) scale(1.28)}
+.ss-val{font-size:12.5px;font-weight:700;width:40px;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+
+/* Секции и заголовки */
+.sec-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sec-title{font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.2px}
+
+/* Focus & Ambient Player */
+.sound-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.s-chip{
+  padding:9px 4px;border-radius:13px;border:1px solid var(--rim);
+  background:var(--glass-tile);color:var(--fg);font-size:11.5px;font-weight:650;
+  text-align:center;cursor:pointer;transition:.16s;
+}
+.s-chip.active{border-color:var(--accent);background:rgba(var(--accent-rgb),0.24)}
+
+/* Tasks & Stash (00:17 Packing list style) */
+.sub-tabs{display:flex;gap:6px;margin-bottom:10px}
+.todo-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.todo-row{
+  display:flex;align-items:center;gap:10px;padding:9px 11px;
+  border-radius:13px;background:var(--glass-tile);font-size:13.5px;
+}
+.todo-chk{
+  width:19px;height:19px;border-radius:6px;border:1.5px solid var(--muted);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
+  font-size:11px;color:#fff;transition:.15s;
+}
+.todo-row.done .todo-chk{background:var(--accent);border-color:var(--accent)}
+.todo-row.done span{text-decoration:line-through;opacity:.5}
+.stash-card{
+  padding:9px 11px;border-radius:13px;background:var(--glass-tile);
+  display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;margin-bottom:6px;
+}
+.stash-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Consolas,monospace}
+
+/* ==================== ВКЛАДКА 2: ПРОФЕССИОНАЛЬНАЯ СВЕТОВАЯ СТУДИЯ (БЕЗ БАНКИ!) ==================== */
+.orb-stage{
+  display:flex;align-items:center;gap:16px;padding:6px 2px;
+}
+.dual-ring-viz{
+  width:128px;height:128px;flex-shrink:0;position:relative;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.ring-halo{
+  position:absolute;inset:6px;border-radius:50%;
+  filter:blur(18px);opacity:.55;transition:opacity .3s,background .2s;pointer-events:none;
+}
+.fx-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.fx-tile{
+  padding:10px 11px;border-radius:15px;border:1px solid var(--rim);
+  background:var(--glass-tile);color:var(--fg);cursor:pointer;
+  display:flex;align-items:center;gap:9px;text-align:left;transition:transform .16s var(--spring),background .15s;
+}
+.fx-tile:active{transform:scale(.96)}
+.fx-tile.active{border-color:var(--accent);background:rgba(var(--accent-rgb),0.22)}
+.fx-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+
+.swatches{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
+.swatches::-webkit-scrollbar{display:none}
+.sw{width:32px;height:32px;border-radius:10px;flex-shrink:0;cursor:pointer;border:1.5px solid rgba(255,255,255,.25)}
+.cp-row{display:flex;gap:8px;flex-wrap:wrap}
+.cp-pill{
+  flex:1;min-width:130px;display:flex;align-items:center;gap:8px;
+  padding:7px 11px;border-radius:13px;background:var(--glass-tile);border:1px solid var(--rim);
+  font-size:12.5px;font-weight:650;
+}
+input[type=color]{-webkit-appearance:none;border:none;width:26px;height:26px;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:1px solid var(--rim-top);border-radius:7px}
+
+.studio-2rings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.ring-editor{background:var(--glass-tile);border:1px solid var(--rim);border-radius:16px;padding:10px;text-align:center}
+.led-dot{cursor:pointer;stroke:rgba(255,255,255,.24);stroke-width:1.8;transition:transform .12s}
+
+.bento2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.metric{padding:10px 12px;border-radius:15px;background:var(--glass-tile);border:1px solid var(--rim)}
+.metric-l{font-size:10.5px;color:var(--muted);font-weight:600}
+.metric-v{font-size:15px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums}
+
+/* ==================== ВКЛАДКА 4: ПРОФИЛЬ, СТИКЕРЫ/GIF И ОБОИ ==================== */
+.sticker-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:8px 0 11px}
+.st-choice{
+  height:54px;border-radius:14px;background:var(--glass-tile);border:1.5px solid var(--rim);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;padding:4px;
+  font-size:24px;transition:transform .16s var(--spring);
+}
+.st-choice img{width:100%;height:100%;object-fit:contain;border-radius:9px}
+.st-choice.active{border-color:var(--accent);background:rgba(var(--accent-rgb),0.22)}
+
+.wall-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 11px}
+.wall-thumb{
+  height:54px;border-radius:13px;border:2px solid var(--rim);cursor:pointer;
+  position:relative;overflow:hidden;display:flex;align-items:flex-end;padding:5px 7px;
+  font-size:10.5px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);
+}
+.wall-thumb.active{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+
+.chk-row{display:flex;align-items:center;gap:9px;font-size:12.5px;color:var(--muted);margin-top:9px;cursor:pointer}
+.chk-row input{accent-color:var(--accent);width:16px;height:16px}
+
+/* ==================== ПЛАВАЮЩАЯ ПАНЕЛЬ SMOOTH BAR ВНИЗУ ==================== */
+.smooth-dock{
   position:fixed;bottom:calc(env(safe-area-inset-bottom,10px) + 8px);
-  left:14px;right:14px;max-width:432px;margin:0 auto;z-index:80;
-  background:rgba(12,17,12,0.86);
-  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
-  border:1px solid rgba(255,255,255,0.12);border-radius:24px;
-  padding:6px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
-  box-shadow:0 14px 36px rgba(0,0,0,.78);
+  left:14px;right:14px;max-width:452px;margin:0 auto;z-index:90;
+  background:var(--glass-elev);
+  backdrop-filter:blur(30px) saturate(175%);-webkit-backdrop-filter:blur(30px) saturate(175%);
+  border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--rim-top),0 16px 40px rgba(0,0,0,.55);
+  border-radius:999px;padding:5px 7px;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
 }
-.dock-tab{
-  background:none;border:none;border-radius:18px;padding:8px 2px;
-  color:var(--muted);font-size:10.5px;font-weight:800;cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;gap:3px;transition:.16s;
+.dock-item{
+  background:none;border:none;border-radius:999px;padding:8px 4px;
+  color:var(--muted);font-size:11px;font-weight:650;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .22s var(--spring),background .18s,color .18s;
 }
-.dock-tab span:first-child{font-size:18px}
-.dock-tab.active{
-  background:rgba(var(--accent-rgb),0.16);color:var(--accent);
+.dock-item:active{transform:scale(.91)}
+.dock-item.active{
+  background:rgba(var(--accent-rgb),0.24);color:var(--fg);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.2);
 }
+.dock-item i{font-style:normal;font-size:15px}
 
 .toast{
-  position:fixed;bottom:calc(env(safe-area-inset-bottom,10px) + 84px);
+  position:fixed;bottom:calc(env(safe-area-inset-bottom,10px) + 74px);
   left:50%;transform:translateX(-50%) translateY(8px);
-  background:rgba(16,32,16,.95);border:1px solid var(--accent);color:#fff;
-  padding:9px 18px;border-radius:99px;font-size:12.5px;font-weight:800;
-  opacity:0;pointer-events:none;transition:.22s;z-index:120;white-space:nowrap;
-  box-shadow:0 8px 24px rgba(0,0,0,.6);
+  background:var(--glass-elev);backdrop-filter:blur(24px);
+  border:1px solid var(--rim-top);color:var(--fg);
+  padding:8px 16px;border-radius:99px;font-size:12.5px;font-weight:650;
+  opacity:0;pointer-events:none;transition:.22s var(--spring);z-index:130;white-space:nowrap;
+  box-shadow:0 10px 28px rgba(0,0,0,.5);
 }
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
 
-<!-- ==================== ЭКРАН ВХОДА ПО ЛОГИНУ И ПАРОЛЮ ==================== -->
-<div id="login-view" class="auth-screen" style="display:none">
-  <div class="auth-card">
-    <div class="auth-can-preview">
-      <img src="./assets/can-hero.jpg" alt="Monster Lamp 3D">
-      <div class="tint"></div>
-    </div>
-    <div class="auth-title"><span>M</span>ONSTER ID</div>
-    <div class="auth-sub">Защищённый облачный доступ к вашей банке из любой точки мира</div>
+<!-- Живой слой обоев Smooth -->
+<div id="wall-layer" class="wall-layer wall-0"></div>
+<div class="wall-dimmer"></div>
+<canvas id="palette-canvas" width="24" height="24" style="display:none"></canvas>
 
-    <form onsubmit="doLogin(event)">
+<!-- ==================== ЭКРАН ВХОДА (SMOOTH LOCK SCREEN) ==================== -->
+<div id="login-screen" class="lock-screen" style="display:none">
+  <div class="lock-clock" id="lock-clock">00:00</div>
+  <div class="lock-date" id="lock-date">Пятница, 26 декабря</div>
+
+  <div class="island lock-card">
+    <div id="lock-sticker-wrap" class="sticker-frame st-shape-squircle">
+      <img id="lock-sticker-img" class="sticker-img" src="./assets/sticker-dog.png" alt="Avatar">
+    </div>
+    <div style="font-size:18px;font-weight:750;margin-bottom:3px" id="lock-title">Smooth Space</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:16px">Войдите по вашему логину и паролю</div>
+
+    <form onsubmit="handleLogin(event)">
       <div class="field">
-        <label class="field-lbl">Логин владельца</label>
-        <input id="in-login" class="inp" autocomplete="username" placeholder="Введите логин" required>
+        <label class="lbl">Логин</label>
+        <input id="in-login" class="inp" autocomplete="username" placeholder="monster" required>
       </div>
       <div class="field">
-        <label class="field-lbl">Пароль</label>
-        <input id="in-pass" type="password" class="inp" autocomplete="current-password" placeholder="Введите пароль" required>
+        <label class="lbl">Пароль</label>
+        <input id="in-pass" type="password" class="inp" autocomplete="current-password" placeholder="••••••••" required>
         <button type="button" class="eye" onclick="toggleEye('in-pass')">👁</button>
       </div>
-      <div class="auth-row">
-        <label class="chk-inline"><input type="checkbox" id="chk-rem" checked><span>Запомнить на телефоне</span></label>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 2px 14px">
+        <label class="chk-row" style="margin:0"><input type="checkbox" id="chk-rem" checked><span>Запомнить меня</span></label>
+        <button type="button" style="background:none;border:none;color:var(--accent);font-size:12px;font-weight:650;cursor:pointer" onclick="enterOfflineSpace()">Войти без лампы →</button>
       </div>
-      <button type="submit" id="btn-login" class="btn-primary">ВОЙТИ В ПУЛЬТ</button>
-      <div id="login-err" class="auth-err"></div>
+      <button type="submit" id="btn-login" class="btn-accent">Войти</button>
+      <div id="login-err" class="err-banner"></div>
     </form>
   </div>
 </div>
 
-<!-- ==================== ОСНОВНОЕ ПРИЛОЖЕНИЕ ПОСЛЕ ВХОДА ==================== -->
-<div id="main-app" style="display:none">
-  <header class="top-bar">
-    <div class="user-pill" onclick="openTab('prof')">
-      <div class="ava-badge" id="hdr-ava">☣️</div>
-      <div>
-        <div class="greet-sub">Monster Cloud</div>
-        <div class="greet-name" id="hdr-name">Тимофей</div>
+<!-- ==================== КОМАНДНАЯ КАПСУЛА "Type what you mean" ==================== -->
+<div id="cmd-overlay" class="cmd-overlay" onclick="if(event.target===this)closeCmd()">
+  <div class="cmd-palette">
+    <input id="cmd-in" class="cmd-input" placeholder="Type what you mean: timer 15, 256*14, todo купить чай, rain, sleep..." oninput="previewCmd()" onkeydown="runCmdKey(event)">
+    <div class="cmd-preview">
+      <span id="cmd-hint" style="color:var(--muted)">Примеры: <b>timer 25</b> · <b>128 * 16</b> · <b>todo задача</b> · <b>rain</b> · <b>aurora</b></span>
+      <button class="btn-soft" onclick="execCmd()" style="padding:6px 12px">Enter ↵</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== ОСНОВНОЕ ПРОСТРАНСТВО SMOOTH ==================== -->
+<div id="app-shell" style="display:none">
+
+  <!-- Верхняя динамическая капсула Smooth ("One pill for whatever matters now") -->
+  <div class="top-bar-wrap">
+    <div class="the-pill" onclick="openCmd()">
+      <div class="pill-left">
+        <span id="pill-weather">🌡️ --°</span>
+        <span style="opacity:.35">|</span>
+        <span id="pill-clock">00:00</span>
+      </div>
+      <div class="pill-center">
+        <div class="sound-bars" id="pill-wave"><i></i><i></i><i></i><i></i></div>
+        <span id="pill-now">Поиск команд…</span>
+      </div>
+      <div class="pill-right">
+        <span class="lamp-dot" id="lamp-dot" title="Статус подсветки"></span>
       </div>
     </div>
-    <div class="status-pill">
-      <span class="s-dot wait" id="conn-dot"></span>
-      <span id="conn-txt">Связь...</span>
-    </div>
-  </header>
-
-  <div id="offline-bar" class="offline-bar">
-    <b>Банка сейчас не в сети (OFFLINE).</b> Убедитесь, что лампа включена и находится в зоне домашнего Wi-Fi с интернетом.
   </div>
 
-  <!-- ВКЛАДКА 1: ПУЛЬТ -->
-  <div id="view-ctrl" class="tab-view active">
-    <section class="glass-card hero-stage">
-      <div class="can-3d-box" id="can-box" onclick="togglePower()" title="Нажмите на банку для Вкл/Выкл">
-        <img src="./assets/can-hero.jpg" class="can-3d-img" id="can-img" alt="Monster 3D">
-        <div class="can-3d-tint" id="can-tint"></div>
-        <div class="can-3d-bloom" id="can-bloom"></div>
+  <!-- ==================== ВКЛАДКА 1: ДОМАШНЯЯ ПАНЕЛЬ (HOME HUB) ==================== -->
+  <div id="view-home" class="tab-view active">
+    <section class="island">
+      <div class="greet-header">
+        <div class="greet-text">
+          <h1 id="home-greet">Доброй ночи, Тимофей</h1>
+          <p id="home-date-sub">Пятница, 26 декабря · Личное пространство</p>
+        </div>
+        <div class="big-clock" id="home-big-clock">00:00</div>
       </div>
-      <div class="hero-right">
-        <button id="btn-pwr" class="pwr-toggle" onclick="togglePower()">⚡ ВКЛЮЧЕНО</button>
-        <div class="mini-bento">
-          <div class="bento-tile"><div class="bt-lbl">Внутри банки</div><div class="bt-val" id="t-temp">-- °C</div></div>
-          <div class="bento-tile"><div class="bt-lbl">Ток питания</div><div class="bt-val" id="t-ma">-- мА</div></div>
-          <div class="bento-tile"><div class="bt-lbl">Автономность</div><div class="bt-val" id="t-hrs">~-- ч</div></div>
-          <div class="bento-tile"><div class="bt-lbl">Касаний</div><div class="bt-val" id="t-tch">0</div></div>
+
+      <!-- Карточка со стикером / GIF пользователя -->
+      <div class="buddy-banner" id="buddy-banner">
+        <div id="home-sticker-wrap" class="buddy-pic st-shape-squircle" onclick="switchTab('prof')" title="Сменить стикер или GIF">
+          <img id="home-sticker-img" class="sticker-img" src="./assets/sticker-dog.png" alt="Sticker">
+        </div>
+        <div style="min-width:0;flex:1">
+          <div style="font-size:13.5px;font-weight:700" id="buddy-status">Чиллим и собираем проект ✨</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px" id="buddy-sub">Нажмите на стикер, чтобы поставить свою GIF или поменять обои</div>
+        </div>
+      </div>
+
+      <!-- Календарная лента недели Smooth -->
+      <div class="week-strip" id="week-strip"></div>
+      <div id="day-event-bar" style="margin-top:9px;display:flex;gap:6px">
+        <input id="day-ev-in" class="inp" style="padding:8px 11px;font-size:12.5px" placeholder="План на выбранный день (напр. Забрать 2-е кольцо)...">
+        <button class="btn-soft" onclick="addDayEvent()">+</button>
+      </div>
+      <div id="day-ev-list" style="margin-top:6px;display:flex;flex-direction:column;gap:5px"></div>
+    </section>
+
+    <!-- Фокус-таймер & Встроенный генератор атмосферного звука (WebAudio) -->
+    <section class="island">
+      <div class="sec-row">
+        <span class="sec-title">Фокус & Атмосфера (The Quiet Hours)</span>
+        <span style="font-size:11.5px;color:var(--accent);font-weight:700" id="focus-stat">Сегодня: 0 мин</span>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+        <div style="font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-1px" id="timer-readout">25:00</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn-soft" id="btn-tmr-toggle" onclick="toggleFocusTimer()">▶ Старт</button>
+          <button class="btn-soft" onclick="setFocusPreset(25)">25м</button>
+          <button class="btn-soft" onclick="setFocusPreset(50)">50м</button>
+          <button class="btn-soft" onclick="setFocusPreset(5)">5м</button>
+        </div>
+      </div>
+
+      <div class="sound-chips">
+        <button class="s-chip" id="snd-off" onclick="setSoundscape('off')">🔇 Тишина</button>
+        <button class="s-chip" id="snd-brown" onclick="setSoundscape('brown')">🌊 Глубокий шум</button>
+        <button class="s-chip" id="snd-rain" onclick="setSoundscape('rain')">🌧️ Дождь</button>
+        <button class="s-chip" id="snd-fire" onclick="setSoundscape('fire')">🔥 Костёр</button>
+      </div>
+
+      <div class="smooth-slider" id="sl-vol">
+        <span class="ss-ico">🔊</span>
+        <div class="ss-track"><div class="ss-fill" id="fill-vol" style="width:45%"></div><div class="ss-thumb" id="th-vol" style="left:45%"></div></div>
+        <span class="ss-val" id="val-vol">45%</span>
+      </div>
+    </section>
+
+    <!-- Задачи & Stash (карман заметок, ссылок и цветов) -->
+    <section class="island">
+      <div class="sub-tabs">
+        <button class="btn-soft active" id="stab-todo" onclick="showHomeSub('todo')">✓ Задачи</button>
+        <button class="btn-soft" id="stab-stash" onclick="showHomeSub('stash')">📌 Stash (Карман)</button>
+        <button class="btn-soft" id="stab-gh" onclick="showHomeSub('gh')">🐙 GitHub</button>
+      </div>
+
+      <!-- Список задач -->
+      <div id="sub-todo">
+        <div style="display:flex;gap:6px;margin-bottom:9px">
+          <input id="todo-in" class="inp" style="padding:9px 12px;font-size:13px" placeholder="Новая задача..." onkeydown="if(event.key==='Enter')addTodo()">
+          <button class="btn-soft" onclick="addTodo()">Добавить</button>
+        </div>
+        <div class="todo-list" id="todo-list"></div>
+      </div>
+
+      <!-- Stash: быстрые заметки/ссылки/цвета с копированием в 1 клик -->
+      <div id="sub-stash" style="display:none">
+        <div style="display:flex;gap:6px;margin-bottom:9px">
+          <input id="stash-in" class="inp" style="padding:9px 12px;font-size:13px" placeholder="Сохранить ссылку, сниппет, цвет или мысль..." onkeydown="if(event.key==='Enter')addStash()">
+          <button class="btn-soft" onclick="addStash()">В карман</button>
+        </div>
+        <div id="stash-list" style="max-height:220px;overflow-y:auto"></div>
+      </div>
+
+      <!-- GitHub Activity Island -->
+      <div id="sub-gh" style="display:none">
+        <div id="gh-box" style="font-size:12.5px;color:var(--muted)">Загрузка профиля GitHub...</div>
+      </div>
+    </section>
+
+    <!-- Быстрая карточка фонового света прямо на главной -->
+    <section class="island">
+      <div class="sec-row" style="margin-bottom:8px">
+        <span class="sec-title">Быстрый свет (Ambient Light)</span>
+        <span id="home-lamp-badge" style="font-size:11.5px;color:var(--muted)">Ожидание устройства</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn-soft" id="home-pwr-btn" onclick="toggleLampPower()" style="min-width:96px">Включить</button>
+        <div class="smooth-slider" id="sl-home-bri" style="flex:1;margin:0">
+          <span class="ss-ico">☀️</span>
+          <div class="ss-track"><div class="ss-fill" id="fill-hbri" style="width:67%"></div><div class="ss-thumb" id="th-hbri" style="left:67%"></div></div>
+          <span class="ss-val" id="val-hbri">67%</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== ВКЛАДКА 2: ПРОФЕССИОНАЛЬНЫЙ СВЕТ (БЕЗ БАНКИ!) ==================== -->
+  <div id="view-light" class="tab-view">
+    <section class="island">
+      <div class="orb-stage">
+        <!-- Архитектурный визуализатор двух концентрических световых колец -->
+        <div class="dual-ring-viz" onclick="toggleLampPower()" title="Нажмите для Вкл/Выкл">
+          <div class="ring-halo" id="orb-halo"></div>
+          <svg viewBox="0 0 128 128" width="128" height="128">
+            <circle cx="64" cy="64" r="52" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="11"/>
+            <circle id="viz-ring-top" cx="64" cy="64" r="52" fill="none" stroke="#9b87f5" stroke-width="11" stroke-linecap="round"/>
+            <circle cx="64" cy="64" r="32" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
+            <circle id="viz-ring-bot" cx="64" cy="64" r="32" fill="none" stroke="#34d399" stroke-width="10" stroke-linecap="round"/>
+            <circle id="viz-core" cx="64" cy="64" r="11" fill="#ffffff" fill-opacity="0.9"/>
+          </svg>
+        </div>
+
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div>
+              <div style="font-size:16px;font-weight:750" id="l-title">Ambient Light</div>
+              <div style="font-size:11.5px;color:var(--muted)" id="l-sub">Двухзонная оптика · 16 LED</div>
+            </div>
+            <button class="btn-soft" id="btn-lamp-pwr" onclick="toggleLampPower()">Вкл</button>
+          </div>
+          <div class="bento2">
+            <div class="metric"><div class="metric-l">Температура</div><div class="metric-v" id="l-temp">-- °C</div></div>
+            <div class="metric"><div class="metric-l">Ток схемы</div><div class="metric-v" id="l-ma">-- мА</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="smooth-slider" id="sl-bri">
+          <span class="ss-ico">☀️</span>
+          <div class="ss-track"><div class="ss-fill" id="fill-bri" style="width:67%"></div><div class="ss-thumb" id="th-bri" style="left:67%"></div></div>
+          <span class="ss-val" id="val-bri">67%</span>
+        </div>
+        <div class="smooth-slider" id="sl-spd">
+          <span class="ss-ico">〰️</span>
+          <div class="ss-track"><div class="ss-fill" id="fill-spd" style="width:50%"></div><div class="ss-thumb" id="th-spd" style="left:50%"></div></div>
+          <span class="ss-val" id="val-spd">50%</span>
         </div>
       </div>
     </section>
 
-    <!-- Удобные тач-капсулы под один палец -->
-    <section class="glass-card">
-      <div class="touch-pill" id="pill-bri">
-        <div class="touch-pill-fill" id="fill-bri"></div>
-        <div class="tp-left"><span>☀️</span><span>Яркость света</span></div>
-        <div class="tp-val" id="val-bri">67%</div>
-      </div>
-      <div class="touch-pill" id="pill-spd">
-        <div class="touch-pill-fill" id="fill-spd"></div>
-        <div class="tp-left"><span>⚡</span><span>Скорость эффекта</span></div>
-        <div class="tp-val" id="val-spd">50%</div>
-      </div>
+    <section class="island">
+      <div class="sec-row"><span class="sec-title">Световые сцены</span><span id="fx-active-lbl" style="font-size:12px;color:var(--accent);font-weight:700">Breathe</span></div>
+      <div class="fx-grid" id="fx-grid"></div>
     </section>
 
-    <!-- 10 эффектов -->
-    <section class="glass-card">
-      <div class="sec-hdr"><span>Световые эффекты</span><b id="cur-fx-name">Toxic</b></div>
-      <div class="fx-bento" id="fx-grid"></div>
-    </section>
-
-    <!-- Цвет и таймер сна -->
-    <section class="glass-card">
-      <div class="sec-hdr"><span>Палитра колец</span></div>
-      <div class="swatch-bar" id="swatch-bar"></div>
-      <div class="cp-grid">
-        <label class="cp-pill"><input type="color" id="cp-top" value="#39ff14" oninput="onColorPick()"><span id="lbl-cp-top">Основной цвет</span></label>
-        <label class="cp-pill" id="wrap-cp-bot" style="display:none"><input type="color" id="cp-bot" value="#14c800" oninput="onColorPick()"><span>Нижнее кольцо</span></label>
+    <section class="island">
+      <div class="sec-row"><span class="sec-title">Цвет & По-диодная студия (16 LED)</span></div>
+      <div class="swatches" id="swatches"></div>
+      <div class="cp-row">
+        <label class="cp-pill"><input type="color" id="cp-top" value="#39ff14" oninput="onColorChange()"><span>Верх / Кисть</span></label>
+        <label class="cp-pill" id="cp-bot-wrap" style="display:none"><input type="color" id="cp-bot" value="#10b981" oninput="onColorChange()"><span>Нижняя зона</span></label>
       </div>
-      <label class="chk-inline" style="margin-top:11px;font-size:12.5px;color:var(--muted)">
-        <input type="checkbox" id="chk-split" onchange="onColorPick()">
-        <span>Независимый цвет верхнего и нижнего колец</span>
-      </label>
+      <label class="chk-row"><input type="checkbox" id="chk-split" onchange="onColorChange()"><span>Независимый двухзонный градиент (Верх / Низ)</span></label>
 
-      <div class="sec-hdr" style="margin-top:16px"><span>Таймер сна (с мягким закатом)</span></div>
-      <div class="seg-row" id="tmr-row">
-        <button class="seg-btn active" onclick="setTimer(0)">Выкл</button>
-        <button class="seg-btn" onclick="setTimer(15)">15 м</button>
-        <button class="seg-btn" onclick="setTimer(30)">30 м</button>
-        <button class="seg-btn" onclick="setTimer(60)">1 ч</button>
-        <button class="seg-btn" onclick="setTimer(120)">2 ч</button>
-      </div>
-    </section>
-  </div>
-
-  <!-- ВКЛАДКА 2: СТУДИЯ 16 LED -->
-  <div id="view-studio" class="tab-view">
-    <section class="glass-card">
-      <div class="sec-hdr"><span>По-диодная студия 16 LED</span><b>Тап по диоду</b></div>
-      <div class="cp-grid">
-        <label class="cp-pill"><input type="color" id="brush-col" value="#39ff14"><span>Цвет кисти</span></label>
-        <button class="btn-ghost" onclick="fillRing(0)">Залить Верх</button>
-        <button class="btn-ghost" onclick="fillRing(1)">Залить Низ</button>
-      </div>
-      <div class="studio-grid">
-        <div class="ring-card">
-          <div style="font-size:11px;font-weight:800;color:var(--muted)">ВЕРХНЕЕ (1–8)</div>
-          <svg class="ring-svg" viewBox="0 0 120 120" id="svg-top"></svg>
+      <div class="studio-2rings">
+        <div class="ring-editor">
+          <div style="font-size:10.5px;color:var(--muted);font-weight:700">ВЕРХНЕЕ КОЛЬЦО (1–8)</div>
+          <svg viewBox="0 0 120 120" width="122" height="122" id="svg-top"></svg>
+          <button class="btn-soft" style="width:100%;padding:5px;font-size:11px;margin-top:4px" onclick="fillRing(0)">Залить верх</button>
         </div>
-        <div class="ring-card">
-          <div style="font-size:11px;font-weight:800;color:var(--muted)">НИЖНЕЕ (9–16)</div>
-          <svg class="ring-svg" viewBox="0 0 120 120" id="svg-bot"></svg>
+        <div class="ring-editor">
+          <div style="font-size:10.5px;color:var(--muted);font-weight:700">НИЖНЕЕ КОЛЬЦО (9–16)</div>
+          <svg viewBox="0 0 120 120" width="122" height="122" id="svg-bot"></svg>
+          <button class="btn-soft" style="width:100%;padding:5px;font-size:11px;margin-top:4px" onclick="fillRing(1)">Залить низ</button>
         </div>
       </div>
-      <div style="font-size:11.5px;color:var(--muted);text-align:center">Совет: поднимите «Скорость» на главной, чтобы закрутить ваш узор!</div>
-    </section>
 
-    <section class="glass-card">
-      <div class="sec-hdr"><span>Быстрые пресеты в памяти банки</span></div>
-      <div class="preset-grid" id="preset-grid"></div>
+      <div class="sec-row" style="margin-top:14px"><span class="sec-title">Таймер автовыключения лампы</span></div>
+      <div style="display:flex;gap:6px" id="lamp-tmr-row">
+        <button class="btn-soft active" style="flex:1" onclick="setLampTimer(0)">Выкл</button>
+        <button class="btn-soft" style="flex:1" onclick="setLampTimer(15)">15м</button>
+        <button class="btn-soft" style="flex:1" onclick="setLampTimer(30)">30м</button>
+        <button class="btn-soft" style="flex:1" onclick="setLampTimer(60)">1ч</button>
+        <button class="btn-soft" style="flex:1" onclick="setLampTimer(120)">2ч</button>
+      </div>
+
+      <div class="sec-row" style="margin-top:14px"><span class="sec-title">Пресеты в памяти контроллера</span></div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:7px" id="preset-grid"></div>
     </section>
   </div>
 
-  <!-- ВКЛАДКА 3: СЕТЬ И МОНИТОРИНГ -->
-  <div id="view-net" class="tab-view">
-    <section class="glass-card">
-      <div class="sec-hdr"><span>Удалённый мониторинг железа</span><b id="net-live">LIVE</b></div>
-      <div class="mini-bento">
-        <div class="bento-tile"><div class="bt-lbl">Домашний Wi-Fi</div><div class="bt-val" id="m-ssid">--</div></div>
-        <div class="bento-tile"><div class="bt-lbl">Локальный IP</div><div class="bt-val" id="m-ip">--</div></div>
-        <div class="bento-tile"><div class="bt-lbl">Сигнал роутера</div><div class="bt-val" id="m-rssi">-- дБм</div></div>
-        <div class="bento-tile"><div class="bt-lbl">Нагрев кристалла</div><div class="bt-val" id="m-temp">-- °C</div></div>
-        <div class="bento-tile"><div class="bt-lbl">Аптайм без сбоев</div><div class="bt-val" id="m-up">--</div></div>
-        <div class="bento-tile"><div class="bt-lbl">Последнее касание</div><div class="bt-val" id="m-lt">не было</div></div>
-        <div class="bento-tile"><div class="bt-lbl">Потолок тока</div><div class="bt-val" id="m-lim">500 мА</div></div>
-        <div class="bento-tile"><div class="bt-lbl">Батарея (ADC)</div><div class="bt-val" id="m-bat">Выкл</div></div>
+  <!-- ==================== ВКЛАДКА 3: МОНИТОРИНГ УСТРОЙСТВА И СЕТЬ ==================== -->
+  <div id="view-dev" class="tab-view">
+    <section class="island">
+      <div class="sec-row"><span class="sec-title">Удалённая телеметрия ESP32-C3</span><span id="dev-status" style="font-size:12px;font-weight:700;color:var(--muted)">OFFLINE</span></div>
+      <div class="bento2">
+        <div class="metric"><div class="metric-l">Сеть Wi-Fi</div><div class="metric-v" id="d-ssid">--</div></div>
+        <div class="metric"><div class="metric-l">Локальный IP</div><div class="metric-v" id="d-ip">--</div></div>
+        <div class="metric"><div class="metric-l">Уровень сигнала</div><div class="metric-v" id="d-rssi">-- дБм</div></div>
+        <div class="metric"><div class="metric-l">Запас от 18650</div><div class="metric-v" id="d-hrs">~-- ч</div></div>
+        <div class="metric"><div class="metric-l">Аптайм чипа</div><div class="metric-v" id="d-up">--</div></div>
+        <div class="metric"><div class="metric-l">Сенсор касаний</div><div class="metric-v" id="d-tch">0</div></div>
+        <div class="metric"><div class="metric-l">Последнее касание</div><div class="metric-v" id="d-lt">не было</div></div>
+        <div class="metric"><div class="metric-l">Лимит питания</div><div class="metric-v" id="d-lim">500 мА</div></div>
       </div>
     </section>
 
-    <section class="glass-card">
-      <div class="sec-hdr"><span>Переподключение к другой Wi-Fi сети</span></div>
-      <div style="font-size:12.5px;color:var(--muted);line-height:1.48;margin-bottom:12px">
-        Хотите переключить банку на другой роутер или телефонный хотспот? Нажмите кнопку ниже (или коснитесь сенсора самой банки <b>5 раз подряд</b>) — банка трижды мигнёт голубым светом и на 5 минут включит точку настройки <b>Monster-Lamp</b> (<code>http://192.168.4.1</code>).
-      </div>
-      <button class="btn-primary" onclick="remoteOpenAp()">📶 Включить точку настройки Wi-Fi на банке</button>
+    <section class="island">
+      <div class="sec-row"><span class="sec-title">Смена Wi-Fi сети на устройстве</span></div>
+      <p style="font-size:12.5px;color:var(--muted);line-height:1.48;margin-bottom:12px">
+        Нужно подключить устройство к другому роутеру или точке телефона? Нажмите кнопку ниже (либо коснитесь сенсора устройства <b>5 раз подряд</b>) — контроллер мигнёт голубым светом и на 5 минут поднимет локальную точку настройки (<code>http://192.168.4.1</code>).
+      </p>
+      <button class="btn-accent" onclick="remoteForceAp()">Включить точку настройки Wi-Fi (5 мин)</button>
     </section>
   </div>
 
-  <!-- ВКЛАДКА 4: ПРОФИЛЬ, ТЕМА И СМЕНА ЛОГИНА/ПАРОЛЯ -->
+  <!-- ==================== ВКЛАДКА 4: ПРОФИЛЬ, СТИКЕРЫ/GIF, ОБОИ И ПАРОЛЬ ==================== -->
   <div id="view-prof" class="tab-view">
-    <section class="glass-card">
-      <div class="sec-hdr"><span>Персонализация профиля</span><b id="prof-login-tag">@monster</b></div>
-      <div class="field-lbl">Выберите аватар</div>
-      <div class="ava-picker" id="ava-picker"></div>
+    <section class="island">
+      <div class="sec-row"><span class="sec-title">Стикер или GIF профиля</span><span id="prof-login-badge" style="font-size:12px;color:var(--accent);font-weight:700">@monster</span></div>
 
-      <div class="field">
-        <label class="field-lbl">Ваше имя в шапке пульта</label>
-        <input id="prof-name" class="inp" style="padding-right:14px" maxlength="28" placeholder="Тимофей">
+      <div class="sticker-grid" id="sticker-grid"></div>
+
+      <div style="display:flex;gap:7px;margin-bottom:9px">
+        <label class="btn-soft" style="flex:1;text-align:center">
+          📁 Загрузить файл / GIF
+          <input type="file" accept="image/*,.gif,.webp" style="display:none" onchange="uploadCustomSticker(event)">
+        </label>
+        <button class="btn-soft" onclick="promptStickerUrl()">🔗 По ссылке GIF</button>
       </div>
 
-      <div class="field-lbl" style="margin-top:8px">Неоновая тема интерфейса</div>
-      <div class="skin-picker" id="skin-picker"></div>
+      <div style="display:flex;gap:6px;margin-bottom:11px">
+        <button class="btn-soft active" id="sh-squircle" style="flex:1" onclick="setStickerShape('squircle')">Squircle</button>
+        <button class="btn-soft" id="sh-free" style="flex:1" onclick="setStickerShape('free')">Стикер без рамки</button>
+        <button class="btn-soft" id="sh-circle" style="flex:1" onclick="setStickerShape('circle')">Круг</button>
+      </div>
 
-      <button class="btn-ghost" style="width:100%;margin-top:14px;border-color:var(--accent);color:var(--accent)" onclick="saveProfileAppearance()">Сохранить внешний вид</button>
+      <div class="field">
+        <label class="lbl">Ваше имя</label>
+        <input id="p-name" class="inp" style="padding-right:14px" placeholder="Тимофей" onchange="saveLocalProfile()">
+      </div>
+      <div class="field">
+        <label class="lbl">Статус рядом со стикером на Главной</label>
+        <input id="p-status" class="inp" style="padding-right:14px" placeholder="Чиллим и собираем проект ✨" onchange="saveLocalProfile()">
+      </div>
+      <div class="bento2">
+        <div class="field" style="margin:0">
+          <label class="lbl">Город (для погоды)</label>
+          <input id="p-city" class="inp" style="padding-right:12px" placeholder="Москва" onchange="updateWeatherCity()">
+        </div>
+        <div class="field" style="margin:0">
+          <label class="lbl">Ваш GitHub ник</label>
+          <input id="p-gh" class="inp" style="padding-right:12px" placeholder="Kykichit" onchange="saveLocalProfile();loadGithub()">
+        </div>
+      </div>
     </section>
 
-    <section class="glass-card">
-      <div class="sec-hdr"><span>Безопасность: Смена логина и пароля</span></div>
-      <div style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:12px">
-        Новые данные шифруются в <code>SHA-256</code> и записываются напрямую во внутреннюю память вашей банки <code>ESP32-C3</code>. Старые сессии на других устройствах будут автоматически закрыты.
+    <!-- Обои и стиль стекла Smooth ("It wears your wallpaper") -->
+    <section class="island">
+      <div class="sec-row"><span class="sec-title">Обои & Стекло Smooth (It wears your wallpaper)</span></div>
+      <div class="wall-grid" id="wall-grid"></div>
+
+      <div style="display:flex;gap:7px;margin-bottom:11px">
+        <label class="btn-soft" style="flex:1;text-align:center">
+          🖼️ Свои обои / GIF-фон
+          <input type="file" accept="image/*,.gif,.webp" style="display:none" onchange="uploadCustomWall(event)">
+        </label>
+        <button class="btn-soft" onclick="promptWallUrl()">🔗 URL фона</button>
       </div>
-      <div class="field">
-        <label class="field-lbl">Текущий пароль</label>
-        <input id="sec-old-pass" type="password" class="inp" placeholder="Подтвердите текущий пароль">
-        <button type="button" class="eye" onclick="toggleEye('sec-old-pass')">👁</button>
+
+      <div class="smooth-slider" id="sl-blur">
+        <span class="ss-ico">💧</span>
+        <div class="ss-track"><div class="ss-fill" id="fill-blur" style="width:0%"></div><div class="ss-thumb" id="th-blur" style="left:0%"></div></div>
+        <span class="ss-val" id="val-blur">0px</span>
       </div>
-      <div class="field">
-        <label class="field-lbl">Новый логин</label>
-        <input id="sec-new-login" class="inp" style="padding-right:14px" maxlength="24" placeholder="Например: timofey">
+      <div class="smooth-slider" id="sl-dim">
+        <span class="ss-ico">🌑</span>
+        <div class="ss-track"><div class="ss-fill" id="fill-dim" style="width:35%"></div><div class="ss-thumb" id="th-dim" style="left:35%"></div></div>
+        <span class="ss-val" id="val-dim">28%</span>
       </div>
-      <div class="field">
-        <label class="field-lbl">Новый пароль (минимум 4 символа)</label>
-        <input id="sec-new-pass" type="password" class="inp" placeholder="Придумайте новый пароль">
-        <button type="button" class="eye" onclick="toggleEye('sec-new-pass')">👁</button>
+
+      <div style="display:flex;gap:8px;align-items:center;margin-top:11px;flex-wrap:wrap">
+        <label class="cp-pill" style="flex:1"><input type="color" id="cp-accent" value="#9b87f5" oninput="setAccentColor(this.value)"><span>Акцент стекла</span></label>
+        <button class="btn-soft" id="btn-theme" onclick="toggleLightTheme()">🌙 Тёмное стекло</button>
+        <button class="btn-soft" id="btn-motion" onclick="toggleMotion()"> пружины: Вкл</button>
       </div>
-      <button class="btn-primary" onclick="changeCredentials()">🔐 Обновить логин и пароль</button>
     </section>
 
-    <section class="glass-card">
-      <button class="btn-danger-outline" onclick="logout()">Выйти из аккаунта на этом устройстве</button>
+    <!-- Безопасность: Смена логина и пароля -->
+    <section class="island">
+      <div class="sec-row"><span class="sec-title">Доступ: Смена логина и пароля</span></div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:10px">
+        Пароль хэшируется через <code>SHA-256</code> и синхронизируется с внутренней памятью <code>ESP32-C3</code> (когда устройство онлайн) и локальным хранилищем.
+      </p>
+      <div class="field">
+        <label class="lbl">Текущий пароль</label>
+        <input id="sec-old" type="password" class="inp" placeholder="Введите текущий пароль">
+        <button type="button" class="eye" onclick="toggleEye('sec-old')">👁</button>
+      </div>
+      <div class="field">
+        <label class="lbl">Новый логин</label>
+        <input id="sec-login" class="inp" style="padding-right:14px" placeholder="timofey">
+      </div>
+      <div class="field">
+        <label class="lbl">Новый пароль (от 4 символов)</label>
+        <input id="sec-pass" type="password" class="inp" placeholder="Новый пароль">
+        <button type="button" class="eye" onclick="toggleEye('sec-pass')">👁</button>
+      </div>
+      <button class="btn-accent" onclick="changeAccountCredentials()">Обновить логин и пароль</button>
+      <button class="btn-soft" style="width:100%;margin-top:9px;color:#fca5a5" onclick="logout()">Выйти из аккаунта</button>
     </section>
   </div>
 
-  <!-- Плавающий стеклянный док -->
-  <nav class="floating-dock">
-    <button class="dock-tab active" id="tab-ctrl" onclick="openTab('ctrl')"><span>⚡</span><span>Пульт</span></button>
-    <button class="dock-tab" id="tab-studio" onclick="openTab('studio')"><span>🎨</span><span>Студия</span></button>
-    <button class="dock-tab" id="tab-net" onclick="openTab('net')"><span>📡</span><span>Сеть</span></button>
-    <button class="dock-tab" id="tab-prof" onclick="openTab('prof')"><span>👤</span><span>Профиль</span></button>
+  <!-- Плавающая панель Smooth Dock -->
+  <nav class="smooth-dock">
+    <button class="dock-item active" id="dock-home" onclick="switchTab('home')"><i>🏠</i><span>Главная</span></button>
+    <button class="dock-item" id="dock-light" onclick="switchTab('light')"><i>💡</i><span>Свет</span></button>
+    <button class="dock-item" id="dock-dev" onclick="switchTab('dev')"><i>📡</i><span>Монитор</span></button>
+    <button class="dock-item" id="dock-prof" onclick="switchTab('prof')"><i>✨</i><span>Профиль</span></button>
   </nav>
 </div>
 
 <div class="toast" id="toast">Готово</div>
 
 <script>
-// ==================== ЧИСТЫЙ SHA-256 (совместим с ESP32 mbedtls 1:1) ====================
-function sha256(asciiStr) {
-  const bytes = new TextEncoder().encode(asciiStr);
+// ==================== 1. SHA-256 (1:1 СОВМЕСТИМ С ESP32 MBEDTLS) ====================
+function sha256(str) {
+  const bytes = new TextEncoder().encode(str);
   const K = [
     0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
     0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
@@ -569,30 +839,24 @@ function sha256(asciiStr) {
     0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
   ];
   let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-  const bitLen = bytes.length * 8;
-  const padLen = ((bytes.length + 9 + 63) >> 6) << 6;
-  const buf = new Uint8Array(padLen);
-  buf.set(bytes);
-  buf[bytes.length] = 0x80;
+  const bitLen = bytes.length * 8, padLen = ((bytes.length + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(padLen); buf.set(bytes); buf[bytes.length] = 0x80;
   const dv = new DataView(buf.buffer);
   dv.setUint32(padLen - 4, bitLen >>> 0, false);
   dv.setUint32(padLen - 8, Math.floor(bitLen / 4294967296), false);
-  const W = new Int32Array(64);
-  const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  const W = new Int32Array(64), rotr = (x, n) => (x >>> n) | (x << (32 - n));
   for (let off = 0; off < padLen; off += 64) {
     for (let i = 0; i < 16; i++) W[i] = dv.getInt32(off + i * 4, false);
     for (let i = 16; i < 64; i++) {
-      const s0 = rotr(W[i-15],7) ^ rotr(W[i-15],18) ^ (W[i-15] >>> 3);
-      const s1 = rotr(W[i-2],17) ^ rotr(W[i-2],19) ^ (W[i-2] >>> 10);
+      const s0 = rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3);
+      const s1 = rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10);
       W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
     }
     let [a,b,c,d,e,f,g,h] = H;
     for (let i = 0; i < 64; i++) {
-      const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
-      const ch = (e & f) ^ (~e & g);
+      const S1 = rotr(e,6)^rotr(e,11)^rotr(e,25), ch = (e&f)^(~e&g);
       const t1 = (h + S1 + ch + K[i] + W[i]) | 0;
-      const S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
-      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const S0 = rotr(a,2)^rotr(a,13)^rotr(a,22), maj = (a&b)^(a&c)^(b&c);
       const t2 = (S0 + maj) | 0;
       h=g; g=f; f=e; e=(d+t1)|0; d=c; c=b; b=a; a=(t1+t2)|0;
     }
@@ -600,47 +864,81 @@ function sha256(asciiStr) {
   }
   return H.map(v => (v >>> 0).toString(16).padStart(8,'0')).join('');
 }
+function makeAuthHash(l, p) { return sha256('MonsterAuth-v3:' + l.trim().toLowerCase() + ':' + p); }
 
-function makeAuthHash(login, pass) {
-  return sha256('MonsterAuth-v3:' + login.trim().toLowerCase() + ':' + pass);
+// ==================== 2. INDEXED-DB ДЛЯ БОЛЬШИХ GIF-ОБОЕВ И СТИКЕРОВ ====================
+function idbOp(mode, fn) {
+  return new Promise((res, rej) => {
+    const req = indexedDB.open('SmoothMediaDB', 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore('media');
+    req.onsuccess = e => {
+      const tx = e.target.result.transaction('media', mode);
+      fn(tx.objectStore('media'), res, rej);
+    };
+    req.onerror = rej;
+  });
 }
+const saveMedia = (key, dataUrl) => idbOp('readwrite', (st, res) => { st.put(dataUrl, key).onsuccess = () => res(); });
+const loadMedia = (key) => idbOp('readonly', (st, res) => { const r = st.get(key); r.onsuccess = () => res(r.result || null); });
 
-// ==================== ДАННЫЕ И КОНСТАНТЫ ====================
+// ==================== 3. ДАННЫЕ И ПРЕСЕТЫ ====================
 const BROKER_WSS = 'wss://broker.emqx.io:8084/mqtt';
-const AVATARS = ['☣️','⚡','🐉','👾','🔥','💀'];
-const SKINS = [
-  {name:'Toxic',   hex:'#39ff14', rgb:'57,255,20'},
-  {name:'Violet',  hex:'#b537ff', rgb:'181,55,255'},
-  {name:'Mango',   hex:'#ff9500', rgb:'255,149,0'},
-  {name:'Punch',   hex:'#ff2a85', rgb:'255,42,133'},
-  {name:'Ice',     hex:'#00e1ff', rgb:'0,225,255'}
+const BUILTIN_STICKERS = [
+  {type:'img', src:'./assets/sticker-dog.png', label:'Чихуахуа'},
+  {type:'svg', src:'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="30" fill="%231e1b4b"/><circle cx="42" cy="52" r="9" fill="%23c4b5fd"/><circle cx="78" cy="52" r="9" fill="%23c4b5fd"/><path d="M42 78 Q60 92 78 78" stroke="%23a78bfa" stroke-width="6" fill="none" stroke-linecap="round"/></svg>', label:'Smooth Bot'},
+  {type:'svg', src:'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="30" fill="%230f172a"/><path d="M30 88 L40 35 L60 55 L80 35 L90 88 Z" fill="%2338bdf8"/><circle cx="48" cy="66" r="5" fill="%230f172a"/><circle cx="72" cy="66" r="5" fill="%230f172a"/></svg>', label:'Cyber Cat'},
+  {type:'svg', src:'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="30" fill="%23064e3b"/><circle cx="60" cy="60" r="34" fill="%2334d399"/><circle cx="48" cy="54" r="5" fill="%23064e3b"/><circle cx="72" cy="54" r="5" fill="%23064e3b"/><path d="M48 72 Q60 80 72 72" stroke="%23064e3b" stroke-width="5" fill="none" stroke-linecap="round"/></svg>', label:'Mint Spirit'}
+];
+const WALL_PRESETS = [
+  {id:0, name:'Indigo Silk',   cls:'wall-0', accent:'#9b87f5', light:false},
+  {id:1, name:'Northern',      cls:'wall-1', accent:'#2dd4bf', light:false},
+  {id:2, name:'Velvet Dusk',   cls:'wall-2', accent:'#e879f9', light:false},
+  {id:3, name:'Rose Quartz',   cls:'wall-3', accent:'#ec4899', light:true},
+  {id:4, name:'Deep Ocean',    cls:'wall-4', accent:'#38bdf8', light:false},
+  {id:5, name:'Obsidian',      cls:'wall-5', accent:'#a1a1aa', light:false}
 ];
 const EFFECTS = [
-  {id:0,name:'Static',    desc:'Чистый неон / градиент', ico:'🟢'},
-  {id:1,name:'Toxic',     desc:'Кислотное дыхание',      ico:'☣️'},
-  {id:2,name:'Reactor',   desc:'Перелив энергии колец',  ico:'⚛️'},
-  {id:3,name:'Lightning', desc:'Грозовые разряды',       ico:'⚡'},
-  {id:4,name:'Fire',      desc:'Живое пламя углей',      ico:'🔥'},
-  {id:5,name:'Spectrum',  desc:'Радужный поток',         ico:'🌈'},
-  {id:6,name:'Heartbeat', desc:'Двойной пульс сердца',   ico:'💚'},
-  {id:7,name:'Sleep',     desc:'Ночной янтарь 1900K',    ico:'🌙'},
-  {id:8,name:'Aurora',    desc:'Северное сияние',        ico:'🌌'},
-  {id:9,name:'Студия 16', desc:'Ваш по-диодный узор',    ico:'🎨'}
+  {id:0,name:'Static',    col:'#34d399'},{id:1,name:'Breathe',   col:'#4ade80'},
+  {id:2,name:'Flow',      col:'#38bdf8'},{id:3,name:'Storm',     col:'#e0f2fe'},
+  {id:4,name:'Ember',     col:'#fb923c'},{id:5,name:'Prism',     col:'#c084fc'},
+  {id:6,name:'Pulse',     col:'#f43f5e'},{id:7,name:'Night 1900K',col:'#f59e0b'},
+  {id:8,name:'Aurora',    col:'#2dd4bf'},{id:9,name:'Studio 16', col:'#a78bfa'}
 ];
-const SWATCHES = ['#39ff14','#00ff95','#b537ff','#ff2a85','#ff8800','#00d9ff','#ff5100','#ffffff'];
+const SWATCHES = ['#9b87f5','#34d399','#38bdf8','#f472b6','#fb923c','#facc15','#39ff14','#ffffff'];
 
-let session = {login:'', hash64:'', chan:'', tok:''};
-let mqttClient = null;
-let loginTimeout = null;
-let sendTimer = null;
+let prefs = {
+  name:'Тимофей', status:'Чиллим и собираем проект ✨', city:'Москва', lat:55.75, lon:37.62,
+  gh:'Kykichit', stickerIdx:0, stickerShape:'squircle', wallIdx:0, accent:'#9b87f5',
+  light:false, calm:false, blur:0, dim:28, vol:45, focusToday:0
+};
+let todos  = JSON.parse(localStorage.getItem('sm_todos')  || '[{"t":"Собрать второе кольцо WS2812","d":false},{"t":"Дождаться микросхему 74HCT14N","d":false},{"t":"Протестировать Smooth Hub с телефона","d":true}]');
+let stash  = JSON.parse(localStorage.getItem('sm_stash')  || '["https://github.com/Kykichit/monster-lamp","#9b87f5","pio run -t upload"]');
+let events = JSON.parse(localStorage.getItem('sm_events') || '{}');
+let selectedDateKey = '';
 
-let state = {
-  online:false, login:'monster', pname:'Тимофей', pava:0, pskin:0,
-  on:true, fx:1, bri:170, spd:128, top:'#39ff14', bot:'#14c800', split:false,
-  tmr:0, presets:[0,0,0,0], pix:Array(16).fill('39ff14').join(',')
+let session = {login:'', hash64:'', chan:'', tok:'', offlineOnly:false};
+let mqttClient = null, sendTimer = null, loginWait = null;
+
+let lamp = {
+  online:false, on:true, fx:1, bri:170, spd:128, top:'#39ff14', bot:'#10b981',
+  split:false, tmr:0, presets:[0,0,0,0], pix:Array(16).fill('39ff14').join(',')
 };
 
-function haptic(ms=14) { if (navigator.vibrate) navigator.vibrate(ms); }
+// ==================== 4. RADIAL CLICK LIGHT & SPRING HELPERS ====================
+document.addEventListener('pointerdown', e => {
+  const target = e.target.closest('.island, .btn-accent, .the-pill');
+  if (!target) return;
+  const r = target.getBoundingClientRect();
+  const sp = document.createElement('span');
+  sp.className = 'ripple-spot';
+  const sz = Math.max(r.width, r.height) * 0.9;
+  sp.style.width = sp.style.height = sz + 'px';
+  sp.style.left = (e.clientX - r.left) + 'px';
+  sp.style.top  = (e.clientY - r.top) + 'px';
+  target.appendChild(sp);
+  setTimeout(() => sp.remove(), 580);
+});
+
 function toast(m) {
   const el = document.getElementById('toast');
   el.textContent = m; el.classList.add('show');
@@ -650,481 +948,930 @@ function toggleEye(id) {
   const el = document.getElementById(id);
   el.type = (el.type === 'password') ? 'text' : 'password';
 }
-function openTab(t) {
-  haptic(10);
-  ['ctrl','studio','net','prof'].forEach(id => {
+function switchTab(t) {
+  if (navigator.vibrate) navigator.vibrate(8);
+  ['home','light','dev','prof'].forEach(id => {
     document.getElementById('view-' + id).className = (id === t) ? 'tab-view active' : 'tab-view';
-    document.getElementById('tab-' + id).className  = (id === t) ? 'dock-tab active' : 'dock-tab';
+    document.getElementById('dock-' + id).className = (id === t) ? 'dock-item active' : 'dock-item';
   });
 }
 
-function applySkin(idx) {
-  const s = SKINS[idx] || SKINS[0];
-  document.documentElement.style.setProperty('--accent', s.hex);
-  document.documentElement.style.setProperty('--accent-rgb', s.rgb);
-  document.querySelectorAll('.skin-opt').forEach((el, i) => {
-    el.className = (i === idx) ? 'skin-opt active' : 'skin-opt';
-  });
-}
-
-// ==================== ИНИЦИАЛИЗАЦИЯ ====================
-function init() {
-  document.getElementById('fx-grid').innerHTML = EFFECTS.map(e => `
-    <button class="fx-card" id="fx-${e.id}" onclick="selectFx(${e.id})">
-      <div class="fx-ico">${e.ico}</div>
-      <div class="fx-meta"><div class="fx-title">${e.name}</div><div class="fx-desc">${e.desc}</div></div>
-    </button>
-  `).join('');
-
-  document.getElementById('swatch-bar').innerHTML = SWATCHES.map(c =>
-    `<div class="sw-dot" style="background:${c};box-shadow:0 4px 12px ${c}44" onclick="pickSwatch('${c}')"></div>`
-  ).join('');
-
-  document.getElementById('ava-picker').innerHTML = AVATARS.map((a, i) =>
-    `<div class="ava-opt" id="ava-${i}" onclick="selectAva(${i})">${a}</div>`
-  ).join('');
-
-  document.getElementById('skin-picker').innerHTML = SKINS.map((s, i) =>
-    `<div class="skin-opt" onclick="selectSkin(${i})"><div style="width:14px;height:14px;border-radius:50%;background:${s.hex};margin:0 auto 4px"></div>${s.name}</div>`
-  ).join('');
-
-  buildStudioRings();
-  renderPresets();
-  bindTouchPill('pill-bri', 2, 255, v => {
-    state.bri = v;
-    updateSlidersUI();
-    sendCmd({bri: v});
-  });
-  bindTouchPill('pill-spd', 0, 255, v => {
-    state.spd = v;
-    updateSlidersUI();
-    sendCmd({spd: v});
-  });
-
-  requestAnimationFrame(animate3dCan);
-
-  // Проверяем сохранённую сессию
-  try {
-    const saved = JSON.parse(localStorage.getItem('ml3_session') || 'null');
-    if (saved && saved.hash64 && saved.hash64.length === 64) {
-      activateSession(saved.login, saved.hash64, false);
-      return;
-    }
-  } catch (e) {}
-  showLoginScreen();
-}
-
-function bindTouchPill(id, minV, maxV, onChange) {
+function bindSmoothSlider(id, minV, maxV, onInput) {
   const el = document.getElementById(id);
-  let dragging = false;
-  const calc = (clientX) => {
-    const r = el.getBoundingClientRect();
-    let ratio = (clientX - r.left) / r.width;
-    ratio = Math.max(0, Math.min(1, ratio));
+  if (!el) return;
+  let drag = false;
+  const calc = x => {
+    const track = el.querySelector('.ss-track').getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (x - track.left) / track.width));
     return Math.round(minV + ratio * (maxV - minV));
   };
-  el.addEventListener('pointerdown', e => {
-    dragging = true;
-    el.setPointerCapture(e.pointerId);
-    onChange(calc(e.clientX));
-  });
-  el.addEventListener('pointermove', e => {
-    if (dragging) onChange(calc(e.clientX));
-  });
-  el.addEventListener('pointerup', () => { dragging = false; });
-  el.addEventListener('pointercancel', () => { dragging = false; });
+  el.addEventListener('pointerdown', e => { drag = true; el.setPointerCapture(e.pointerId); onInput(calc(e.clientX)); });
+  el.addEventListener('pointermove', e => { if (drag) onInput(calc(e.clientX)); });
+  el.addEventListener('pointerup', () => drag = false);
+  el.addEventListener('pointercancel', () => drag = false);
+}
+function setSliderVisual(prefix, pct, label) {
+  const f = document.getElementById('fill-' + prefix);
+  const t = document.getElementById('th-' + prefix);
+  const v = document.getElementById('val-' + prefix);
+  if (f) f.style.width = pct + '%';
+  if (t) t.style.left  = pct + '%';
+  if (v) v.textContent = label;
 }
 
-// ==================== АВТОРИЗАЦИЯ ПО ЛОГИНУ И ПАРОЛЮ ====================
-function showLoginScreen(errMsg='') {
+// ==================== 5. ОБОИ, АВТО-ПАЛИТРА ("It wears your wallpaper") И СТИКЕРЫ ====================
+function hexToRgbStr(hex) {
+  const n = parseInt(hex.replace('#',''), 16);
+  return `${(n>>16)&255},${(n>>8)&255},${n&255}`;
+}
+function setAccentColor(hex, save=true) {
+  prefs.accent = hex;
+  document.documentElement.style.setProperty('--accent', hex);
+  document.documentElement.style.setProperty('--accent-rgb', hexToRgbStr(hex));
+  document.getElementById('cp-accent').value = hex;
+  if (save) saveLocalProfile();
+}
+
+function extractColorFromImg(src) {
+  const img = new Image();
+  img.crossOrigin = 'Anonymous';
+  img.onload = () => {
+    try {
+      const c = document.getElementById('palette-canvas');
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 24, 24);
+      const data = ctx.getImageData(0, 0, 24, 24).data;
+      let r=0, g=0, b=0, cnt=0;
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = data[i]*0.299 + data[i+1]*0.587 + data[i+2]*0.114;
+        if (lum > 35 && lum < 235) { r += data[i]; g += data[i+1]; b += data[i+2]; cnt++; }
+      }
+      if (cnt > 10) {
+        r = Math.min(255, Math.round((r/cnt)*1.18));
+        g = Math.min(255, Math.round((g/cnt)*1.18));
+        b = Math.min(255, Math.round((b/cnt)*1.18));
+        const hex = '#' + [r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+        setAccentColor(hex, true);
+      }
+    } catch (e) {}
+  };
+  img.src = src;
+}
+
+async function applyWallpaper(idx) {
+  prefs.wallIdx = idx;
+  const layer = document.getElementById('wall-layer');
+  document.querySelectorAll('.wall-thumb').forEach((el, i) => el.className = (i === idx) ? 'wall-thumb ' + (WALL_PRESETS[i]?WALL_PRESETS[i].cls:'') + ' active' : 'wall-thumb ' + (WALL_PRESETS[i]?WALL_PRESETS[i].cls:''));
+  if (idx === 99) {
+    const custom = await loadMedia('custom_wall');
+    if (custom) {
+      layer.className = 'wall-layer';
+      layer.style.backgroundImage = `url("${custom}")`;
+      saveLocalProfile();
+      return;
+    }
+    idx = 0;
+  }
+  layer.style.backgroundImage = '';
+  const wp = WALL_PRESETS[idx] || WALL_PRESETS[0];
+  layer.className = 'wall-layer ' + wp.cls;
+  setAccentColor(wp.accent, false);
+  prefs.light = wp.light;
+  document.documentElement.classList.toggle('light-theme', prefs.light);
+  updateThemeButtons();
+  saveLocalProfile();
+}
+
+function uploadCustomWall(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    await saveMedia('custom_wall', rd.result);
+    extractColorFromImg(rd.result);
+    await applyWallpaper(99);
+    toast('Обои установлены, цвет стекла адаптирован!');
+  };
+  rd.readAsDataURL(f);
+}
+async function promptWallUrl() {
+  const u = prompt('Вставьте прямую ссылку на картинку или анимированную GIF для фона:');
+  if (!u) return;
+  await saveMedia('custom_wall', u.trim());
+  extractColorFromImg(u.trim());
+  await applyWallpaper(99);
+  toast('Фон по ссылке установлен!');
+}
+
+async function applySticker(idx) {
+  prefs.stickerIdx = idx;
+  let src = BUILTIN_STICKERS[0].src;
+  if (idx === 99) {
+    const custom = await loadMedia('custom_sticker');
+    if (custom) src = custom;
+  } else if (BUILTIN_STICKERS[idx]) {
+    src = BUILTIN_STICKERS[idx].src;
+  }
+  document.getElementById('home-sticker-img').src = src;
+  document.getElementById('lock-sticker-img').src = src;
+  document.querySelectorAll('.st-choice').forEach((el, i) => {
+    const match = (idx === 99 && i === BUILTIN_STICKERS.length) || (i === idx);
+    el.className = match ? 'st-choice active' : 'st-choice';
+  });
+  saveLocalProfile();
+}
+
+function uploadCustomSticker(e) {
+  const f = e.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    await saveMedia('custom_sticker', rd.result);
+    await renderStickerGrid();
+    await applySticker(99);
+    toast('Ваш стикер / GIF установлен!');
+  };
+  rd.readAsDataURL(f);
+}
+async function promptStickerUrl() {
+  const u = prompt('Вставьте прямую ссылку на GIF или PNG стикер (например с Tenor/Giphy):');
+  if (!u) return;
+  await saveMedia('custom_sticker', u.trim());
+  await renderStickerGrid();
+  await applySticker(99);
+  toast('GIF-стикер установлен!');
+}
+
+function setStickerShape(sh) {
+  prefs.stickerShape = sh;
+  ['squircle','free','circle'].forEach(s => {
+    document.getElementById('sh-' + s).className = (s === sh) ? 'btn-soft active' : 'btn-soft';
+  });
+  document.getElementById('home-sticker-wrap').className = 'buddy-pic st-shape-' + sh;
+  document.getElementById('lock-sticker-wrap').className = 'sticker-frame st-shape-' + sh;
+  saveLocalProfile();
+}
+
+async function renderStickerGrid() {
+  const custom = await loadMedia('custom_sticker');
+  let h = BUILTIN_STICKERS.map((s, i) =>
+    `<div class="st-choice" onclick="applySticker(${i})" title="${s.label}"><img src="${s.src}" alt=""></div>`
+  ).join('');
+  if (custom) {
+    h += `<div class="st-choice" onclick="applySticker(99)" title="Свой стикер/GIF"><img src="${custom}" alt="Custom"></div>`;
+  }
+  document.getElementById('sticker-grid').innerHTML = h;
+}
+
+function toggleLightTheme() {
+  prefs.light = !prefs.light;
+  document.documentElement.classList.toggle('light-theme', prefs.light);
+  updateThemeButtons();
+  saveLocalProfile();
+}
+function toggleMotion() {
+  prefs.calm = !prefs.calm;
+  document.documentElement.classList.toggle('calm-motion', prefs.calm);
+  updateThemeButtons();
+  saveLocalProfile();
+}
+function updateThemeButtons() {
+  document.getElementById('btn-theme').textContent  = prefs.light ? '☀️ Светлое стекло' : '🌙 Тёмное стекло';
+  document.getElementById('btn-motion').textContent = prefs.calm  ? 'Пружины: Спокойно' : 'Пружины: Вкл';
+}
+
+// ==================== 6. ПОГОДА (OPEN-METEO), ЧАСЫ, КАЛЕНДАРЬ, GITHUB ====================
+function tickClock() {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2,'0'), mm = String(d.getMinutes()).padStart(2,'0');
+  const timeStr = `${hh}:${mm}`;
+  document.getElementById('pill-clock').textContent     = timeStr;
+  document.getElementById('home-big-clock').textContent = timeStr;
+  document.getElementById('lock-clock').textContent     = timeStr;
+
+  const days = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+  const months = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  const dateStr = `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]}`;
+  document.getElementById('lock-date').textContent = dateStr;
+  document.getElementById('home-date-sub').textContent = `${dateStr} · ${prefs.city}`;
+
+  const hr = d.getHours();
+  const gr = hr < 5 ? 'Доброй ночи' : (hr < 12 ? 'Доброе утро' : (hr < 18 ? 'Добрый день' : 'Добрый вечер'));
+  document.getElementById('home-greet').textContent = `${gr}, ${prefs.name}`;
+}
+
+async function fetchWeather() {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${prefs.lat}&longitude=${prefs.lon}&current_weather=true`);
+    const d = await r.json();
+    if (d.current_weather) {
+      const t = Math.round(d.current_weather.temperature);
+      const code = d.current_weather.weathercode;
+      const ico = code === 0 ? '☀️' : (code < 4 ? '⛅' : (code < 70 ? '🌧️' : '❄️'));
+      document.getElementById('pill-weather').textContent = `${ico} ${t}°`;
+    }
+  } catch (e) {}
+}
+async function updateWeatherCity() {
+  const c = document.getElementById('p-city').value.trim();
+  if (!c) return;
+  prefs.city = c;
+  try {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(c)}&count=1&language=ru`);
+    const d = await r.json();
+    if (d.results && d.results[0]) {
+      prefs.lat = d.results[0].latitude;
+      prefs.lon = d.results[0].longitude;
+      prefs.city = d.results[0].name;
+      fetchWeather();
+      toast(`Погода: ${prefs.city}`);
+    }
+  } catch (e) {}
+  saveLocalProfile();
+  tickClock();
+}
+
+function buildWeekStrip() {
+  const strip = document.getElementById('week-strip');
+  const now = new Date();
+  const shortDays = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+  if (!selectedDateKey) selectedDateKey = now.toISOString().slice(0,10);
+  let h = '';
+  for (let offset = -1; offset <= 5; offset++) {
+    const dt = new Date(now);
+    dt.setDate(now.getDate() + offset);
+    const key = dt.toISOString().slice(0,10);
+    const isToday = (offset === 0);
+    const isSel = (key === selectedDateKey);
+    const hasEv = events[key] && events[key].length > 0;
+    h += `<div class="day-pill ${isToday?'today':''} ${isSel?'sel':''} ${hasEv?'has-ev':''}" onclick="selectDay('${key}')">
+      <div class="dn">${shortDays[dt.getDay()]}</div>
+      <div class="dd">${dt.getDate()}</div>
+      <div class="ev-dot"></div>
+    </div>`;
+  }
+  strip.innerHTML = h;
+  renderDayEvents();
+}
+function selectDay(key) { selectedDateKey = key; buildWeekStrip(); }
+function addDayEvent() {
+  const inp = document.getElementById('day-ev-in');
+  const v = inp.value.trim();
+  if (!v) return;
+  if (!events[selectedDateKey]) events[selectedDateKey] = [];
+  events[selectedDateKey].push(v);
+  localStorage.setItem('sm_events', JSON.stringify(events));
+  inp.value = '';
+  buildWeekStrip();
+}
+function removeDayEvent(idx) {
+  if (!events[selectedDateKey]) return;
+  events[selectedDateKey].splice(idx, 1);
+  localStorage.setItem('sm_events', JSON.stringify(events));
+  buildWeekStrip();
+}
+function renderDayEvents() {
+  const arr = events[selectedDateKey] || [];
+  document.getElementById('day-ev-list').innerHTML = arr.map((ev, i) => `
+    <div class="stash-card" style="margin:0">
+      <span>🗓️ ${ev}</span>
+      <button class="btn-soft" style="padding:3px 8px;font-size:11px" onclick="removeDayEvent(${i})">✕</button>
+    </div>
+  `).join('');
+}
+
+async function loadGithub() {
+  const user = prefs.gh || 'Kykichit';
+  const box = document.getElementById('gh-box');
+  try {
+    const r = await fetch(`https://api.github.com/users/${encodeURIComponent(user)}/repos?sort=updated&per_page=4`);
+    const repos = await r.json();
+    if (!Array.isArray(repos)) { box.textContent = 'Профиль не найден'; return; }
+    box.innerHTML = repos.map(rp => `
+      <a href="${rp.html_url}" target="_blank" style="text-decoration:none;color:inherit">
+        <div class="stash-card">
+          <div><b style="color:var(--accent)">${rp.name}</b><div style="font-size:11px;color:var(--muted)">${rp.description || 'Репозиторий GitHub'}</div></div>
+          <span style="font-size:11.5px;white-space:nowrap">★ ${rp.stargazers_count}</span>
+        </div>
+      </a>
+    `).join('');
+  } catch (e) { box.textContent = 'Нет доступа к GitHub API'; }
+}
+
+// ==================== 7. ПРОЦЕДУРНЫЙ ЗВУК ФОКУСА (WEBAUDIO) И POMODORO ====================
+let audioCtx = null, noiseNode = null, gainNode = null, currentSound = 'off';
+let timerSecLeft = 25 * 60, timerRunning = false, timerInt = null;
+
+function setSoundscape(mode) {
+  currentSound = mode;
+  ['off','brown','rain','fire'].forEach(m => {
+    document.getElementById('snd-' + m).className = (m === mode) ? 's-chip active' : 's-chip';
+  });
+  const wave = document.getElementById('pill-wave');
+  if (mode === 'off') {
+    if (noiseNode) { try { noiseNode.stop(); } catch(e){} noiseNode.disconnect(); noiseNode = null; }
+    wave.classList.remove('playing');
+    updatePillCenter();
+    return;
+  }
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (noiseNode) { try { noiseNode.stop(); } catch(e){} noiseNode.disconnect(); }
+
+  const bufferSize = audioCtx.sampleRate * 3;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const out = buffer.getChannelData(0);
+  let lastOut = 0.0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    if (mode === 'brown') {
+      out[i] = (lastOut + (0.02 * white)) / 1.02;
+      lastOut = out[i];
+      out[i] *= 3.2;
+    } else if (mode === 'rain') {
+      out[i] = (lastOut * 0.72 + white * 0.28) * 0.75;
+      lastOut = out[i];
+    } else {
+      // Мягкий треск костра + тёплый гул
+      const crack = Math.random() > 0.9985 ? (Math.random() * 1.6) : 0;
+      lastOut = (lastOut + 0.025 * white) / 1.025;
+      out[i] = lastOut * 2.6 + crack * 0.4;
+    }
+  }
+  noiseNode = audioCtx.createBufferSource();
+  noiseNode.buffer = buffer;
+  noiseNode.loop = true;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = (mode === 'rain') ? 1900 : (mode === 'fire' ? 1100 : 520);
+
+  if (!gainNode) {
+    gainNode = audioCtx.createGain();
+    gainNode.connect(audioCtx.destination);
+  }
+  gainNode.gain.value = (prefs.vol / 100) * 0.45;
+  noiseNode.connect(filter);
+  filter.connect(gainNode);
+  noiseNode.start(0);
+
+  wave.classList.add('playing');
+  updatePillCenter();
+}
+
+function playChime() {
+  try {
+    const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = 'sine'; osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.25);
+    g.gain.setValueAtTime(0.2, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 1.25);
+  } catch (e) {}
+}
+
+function fmtSec(s) {
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+}
+function setFocusPreset(mins) {
+  timerRunning = false;
+  if (timerInt) clearInterval(timerInt);
+  timerSecLeft = mins * 60;
+  document.getElementById('timer-readout').textContent = fmtSec(timerSecLeft);
+  document.getElementById('btn-tmr-toggle').textContent = '▶ Старт';
+  updatePillCenter();
+}
+function toggleFocusTimer() {
+  timerRunning = !timerRunning;
+  document.getElementById('btn-tmr-toggle').textContent = timerRunning ? '⏸ Пауза' : '▶ Старт';
+  if (timerInt) clearInterval(timerInt);
+  if (timerRunning) {
+    let secCounter = 0;
+    timerInt = setInterval(() => {
+      if (timerSecLeft > 0) {
+        timerSecLeft--;
+        secCounter++;
+        if (secCounter >= 60) {
+          secCounter = 0;
+          prefs.focusToday = (prefs.focusToday || 0) + 1;
+          document.getElementById('focus-stat').textContent = `Сегодня: ${prefs.focusToday} мин`;
+          saveLocalProfile();
+        }
+        document.getElementById('timer-readout').textContent = fmtSec(timerSecLeft);
+        updatePillCenter();
+      } else {
+        clearInterval(timerInt);
+        timerRunning = false;
+        document.getElementById('btn-tmr-toggle').textContent = '▶ Старт';
+        playChime();
+        toast('🎉 Таймер фокуса завершён!');
+        updatePillCenter();
+      }
+    }, 1000);
+  }
+  updatePillCenter();
+}
+
+function updatePillCenter() {
+  const names = {brown:'Deep Focus', rain:'Quiet Rain', fire:'Night Ember'};
+  const el = document.getElementById('pill-now');
+  if (timerRunning) {
+    el.textContent = `⏱ ${fmtSec(timerSecLeft)}` + (currentSound !== 'off' ? ` · ${names[currentSound]}` : '');
+  } else if (currentSound !== 'off') {
+    el.textContent = names[currentSound];
+  } else {
+    const undone = todos.filter(x => !x.d).length;
+    el.textContent = undone > 0 ? `Задач: ${undone} · Поиск /` : 'Type what you mean…';
+  }
+}
+
+// ==================== 8. ЗАДАЧИ, STASH И КОМАНДНАЯ СТРОКА SMOOTH ====================
+function showHomeSub(which) {
+  ['todo','stash','gh'].forEach(k => {
+    document.getElementById('sub-' + k).style.display = (k === which) ? 'block' : 'none';
+    document.getElementById('stab-' + k).className = (k === which) ? 'btn-soft active' : 'btn-soft';
+  });
+  if (which === 'gh') loadGithub();
+}
+function renderTodos() {
+  document.getElementById('todo-list').innerHTML = todos.map((item, i) => `
+    <div class="todo-row ${item.d ? 'done' : ''}">
+      <div class="todo-chk" onclick="toggleTodo(${i})">${item.d ? '✓' : ''}</div>
+      <span style="flex:1;cursor:pointer" onclick="toggleTodo(${i})">${item.t}</span>
+      <button style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px" onclick="delTodo(${i})">✕</button>
+    </div>
+  `).join('');
+  updatePillCenter();
+}
+function addTodo(txt) {
+  const inp = document.getElementById('todo-in');
+  const v = (txt !== undefined ? txt : inp.value).trim();
+  if (!v) return;
+  todos.unshift({t:v, d:false});
+  localStorage.setItem('sm_todos', JSON.stringify(todos));
+  if (txt === undefined) inp.value = '';
+  renderTodos();
+}
+function toggleTodo(i) { todos[i].d = !todos[i].d; localStorage.setItem('sm_todos', JSON.stringify(todos)); renderTodos(); }
+function delTodo(i)    { todos.splice(i,1); localStorage.setItem('sm_todos', JSON.stringify(todos)); renderTodos(); }
+
+function renderStash() {
+  document.getElementById('stash-list').innerHTML = stash.map((s, i) => `
+    <div class="stash-card">
+      <span class="stash-txt">${s.replace(/</g,'&lt;')}</span>
+      <div style="display:flex;gap:5px;flex-shrink:0">
+        <button class="btn-soft" style="padding:4px 9px;font-size:11px" onclick="navigator.clipboard.writeText(stash[${i}]);toast('Скопировано!')">Копир.</button>
+        <button class="btn-soft" style="padding:4px 8px;font-size:11px" onclick="stash.splice(${i},1);localStorage.setItem('sm_stash',JSON.stringify(stash));renderStash()">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+function addStash(txt) {
+  const inp = document.getElementById('stash-in');
+  const v = (txt !== undefined ? txt : inp.value).trim();
+  if (!v) return;
+  stash.unshift(v);
+  localStorage.setItem('sm_stash', JSON.stringify(stash));
+  if (txt === undefined) inp.value = '';
+  renderStash();
+  toast('Сохранено в Stash');
+}
+
+// Командная строка Smooth ("Type what you mean")
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) {
+    e.preventDefault(); openCmd();
+  } else if (e.key === 'Escape') closeCmd();
+});
+function openCmd() {
+  document.getElementById('cmd-overlay').classList.add('open');
+  const inp = document.getElementById('cmd-in');
+  inp.value = ''; previewCmd();
+  setTimeout(() => inp.focus(), 40);
+}
+function closeCmd() { document.getElementById('cmd-overlay').classList.remove('open'); }
+function previewCmd() {
+  const q = document.getElementById('cmd-in').value.trim();
+  const hint = document.getElementById('cmd-hint');
+  if (!q) { hint.innerHTML = 'Примеры: <b>timer 20</b> · <b>3400 * 3.7</b> · <b>todo задача</b> · <b>rain</b> · <b>aurora</b>'; return; }
+  if (/^(timer|таймер)\s+(\d+)/i.test(q)) {
+    const m = q.match(/(\d+)/)[1];
+    hint.innerHTML = `⏱ Запустить фокус-таймер на <b>${m} мин</b>`;
+  } else if (/^[0-9+\-*/().\s]+$/.test(q) && /[+\-*/]/.test(q)) {
+    try {
+      const val = Function('"use strict";return (' + q + ')')();
+      if (isFinite(val)) hint.innerHTML = `🧮 Результат: <b style="color:var(--accent)">${Number(val.toFixed(4))}</b> (Enter — скопировать)`;
+    } catch (e) {}
+  } else if (/^(todo|задача)\s+(.+)/i.test(q)) {
+    hint.innerHTML = `✓ Добавить в список задач`;
+  } else {
+    hint.innerHTML = `Нажмите Enter для выполнения «${q}»`;
+  }
+}
+function runCmdKey(e) { if (e.key === 'Enter') execCmd(); }
+function execCmd() {
+  const q = document.getElementById('cmd-in').value.trim();
+  if (!q) { closeCmd(); return; }
+  const low = q.toLowerCase();
+  if (/^(timer|таймер)\s+(\d+)/i.test(q)) {
+    const mins = parseInt(q.match(/(\d+)/)[1], 10);
+    setFocusPreset(mins); toggleFocusTimer();
+    toast(`Таймер на ${mins} мин запущен`);
+  } else if (/^[0-9+\-*/().\s]+$/.test(q) && /[+\-*/]/.test(q)) {
+    try {
+      const val = String(Number(Function('"use strict";return (' + q + ')')().toFixed(4)));
+      if (navigator.clipboard) navigator.clipboard.writeText(val);
+      toast(`= ${val} (скопировано!)`);
+    } catch (e) {}
+  } else if (/^(todo|задача)\s+(.+)/i.test(q)) {
+    addTodo(q.replace(/^(todo|задача)\s+/i, ''));
+    toast('Задача добавлена');
+  } else if (['rain','дождь'].includes(low)) setSoundscape('rain');
+  else if (['brown','шум'].includes(low)) setSoundscape('brown');
+  else if (['fire','костер','костёр'].includes(low)) setSoundscape('fire');
+  else if (['mute','stop','тишина'].includes(low)) setSoundscape('off');
+  else if (['on','вкл'].includes(low)) { lamp.on = true; sendLampCmd({on:1}); toast('Свет включён'); }
+  else if (['off','выкл'].includes(low)) { lamp.on = false; sendLampCmd({on:0}); toast('Свет выключен'); }
+  else {
+    const fxIdx = EFFECTS.findIndex(e => e.name.toLowerCase().startsWith(low));
+    if (fxIdx >= 0) { selectLampFx(fxIdx); toast(`Сцена: ${EFFECTS[fxIdx].name}`); }
+    else { addStash(q); }
+  }
+  closeCmd();
+}
+
+// ==================== 9. АВТОРИЗАЦИЯ И СВЯЗЬ С УСТРОЙСТВОМ ESP32-C3 ====================
+function showLogin(errMsg='') {
   if (mqttClient) { mqttClient.end(true); mqttClient = null; }
-  document.getElementById('main-app').style.display = 'none';
-  document.getElementById('login-view').style.display = 'flex';
-  const errEl = document.getElementById('login-err');
-  if (errMsg) { errEl.textContent = errMsg; errEl.style.display = 'block'; }
-  else errEl.style.display = 'none';
+  document.getElementById('app-shell').style.display = 'none';
+  document.getElementById('login-screen').style.display = 'flex';
+  const err = document.getElementById('login-err');
+  if (errMsg) { err.textContent = errMsg; err.style.display = 'block'; }
+  else err.style.display = 'none';
 }
 
-function doLogin(e) {
+function enterOfflineSpace() {
+  // Позволяет пользоваться личным хабом Smooth даже если банка ещё не включена, либо по локальному паролю
+  const savedAcc = JSON.parse(localStorage.getItem('sm_local_auth') || 'null');
+  const l = document.getElementById('in-login').value.trim().toLowerCase() || 'monster';
+  const p = document.getElementById('in-pass').value || 'monster123';
+  const h64 = makeAuthHash(l, p);
+  if (savedAcc && savedAcc.hash64 && savedAcc.hash64 !== h64) {
+    showLogin('Введите ваш локальный логин и пароль для входа в хаб.');
+    return;
+  }
+  startSession(l, h64, false, true);
+}
+
+function handleLogin(e) {
   e.preventDefault();
-  const login = document.getElementById('in-login').value.trim().toLowerCase();
-  const pass  = document.getElementById('in-pass').value;
-  if (!login || !pass) return;
+  const l = document.getElementById('in-login').value.trim().toLowerCase();
+  const p = document.getElementById('in-pass').value;
+  if (!l || !p) return;
+  const h64 = makeAuthHash(l, p);
+  const rem = document.getElementById('chk-rem').checked;
 
-  const btn = document.getElementById('btn-login');
-  const errEl = document.getElementById('login-err');
-  btn.disabled = true;
-  btn.textContent = 'ПРОВЕРКА ДОСТУПА...';
-  errEl.style.display = 'none';
-
-  const h64 = makeAuthHash(login, pass);
-  const remember = document.getElementById('chk-rem').checked;
-  activateSession(login, h64, true, remember);
+  // Если пароль уже сохранён на этом устройстве — пускаем мгновенно и параллельно соединяем с банкой
+  const savedAcc = JSON.parse(localStorage.getItem('sm_local_auth') || 'null');
+  if (savedAcc && savedAcc.hash64 === h64) {
+    if (rem) localStorage.setItem('ml3_session', JSON.stringify({login:l, hash64:h64}));
+    startSession(l, h64, false, rem);
+    return;
+  }
+  document.getElementById('btn-login').textContent = 'Подключение...';
+  startSession(l, h64, true, rem);
 }
 
-function activateSession(login, hash64, isInteractiveLogin, remember=true) {
-  session.login  = login;
-  session.hash64 = hash64;
-  session.chan   = hash64.substring(0, 24);
-  session.tok    = hash64.substring(24, 48);
+function startSession(login, hash64, verifyOnlineFirst, remember) {
+  session = {login, hash64, chan:hash64.substring(0,24), tok:hash64.substring(24,48)};
+  const tState = `ml3/${session.chan}/state`, tCmd = `ml3/${session.chan}/cmd`;
 
-  const topicState = `ml3/${session.chan}/state`;
-  const topicCmd   = `ml3/${session.chan}/cmd`;
+  if (!verifyOnlineFirst) openMainShell();
 
   if (mqttClient) mqttClient.end(true);
   mqttClient = mqtt.connect(BROKER_WSS, {
-    clientId: 'ML3Web-' + Math.random().toString(16).substring(2, 10),
-    clean: true,
-    reconnectPeriod: 3000
+    clientId: 'SmoothWeb-' + Math.random().toString(16).slice(2,10),
+    clean: true, reconnectPeriod: 3500
   });
 
-  let verified = false;
-  if (isInteractiveLogin) {
-    if (loginTimeout) clearTimeout(loginTimeout);
-    loginTimeout = setTimeout(() => {
-      if (!verified) {
-        document.getElementById('btn-login').disabled = false;
-        document.getElementById('btn-login').textContent = 'ВОЙТИ В ПУЛЬТ';
-        showLoginScreen('Неверный логин или пароль (либо банка ещё не подключена к домашнему Wi-Fi с интернетом).');
+  let gotReply = false;
+  if (verifyOnlineFirst) {
+    if (loginWait) clearTimeout(loginWait);
+    loginWait = setTimeout(() => {
+      document.getElementById('btn-login').textContent = 'Войти';
+      if (!gotReply) {
+        // Если это дефолтный monster/monster123 при первом запуске без включённой лампы — пускаем в хаб!
+        if (hash64 === makeAuthHash('monster','monster123') && !localStorage.getItem('sm_local_auth')) {
+          localStorage.setItem('sm_local_auth', JSON.stringify({login, hash64}));
+          if (remember) localStorage.setItem('ml3_session', JSON.stringify({login, hash64}));
+          openMainShell();
+          toast('Вход выполнен (устройство сейчас офлайн)');
+        } else {
+          showLogin('Неверный логин/пароль или устройство не подключено к домашнему Wi-Fi.');
+        }
       }
-    }, 5200);
-  } else {
-    enterMainApp();
-    setBadge('wait', 'Поиск банки...');
+    }, 4500);
   }
 
   mqttClient.on('connect', () => {
-    mqttClient.subscribe(topicState);
-    mqttClient.publish(topicCmd, `tok=${session.tok}&ping=1`);
+    mqttClient.subscribe(tState);
+    mqttClient.publish(tCmd, `tok=${session.tok}&ping=1`);
   });
 
   mqttClient.on('message', (t, payload) => {
-    if (t !== topicState) return;
+    if (t !== tState) return;
     const raw = payload.toString();
     if (!raw) {
-      // Канал был стёрт при смене пароля на другом устройстве
       localStorage.removeItem('ml3_session');
-      showLoginScreen('Пароль был изменён. Войдите с новым логином и паролем.');
+      showLogin('Пароль был изменён на другом устройстве.');
       return;
     }
     try {
       const d = JSON.parse(raw);
-      verified = true;
-      if (loginTimeout) { clearTimeout(loginTimeout); loginTimeout = null; }
-      if (isInteractiveLogin) {
-        document.getElementById('btn-login').disabled = false;
-        document.getElementById('btn-login').textContent = 'ВОЙТИ В ПУЛЬТ';
-        if (remember) localStorage.setItem('ml3_session', JSON.stringify({login, hash64}));
-        enterMainApp();
-        haptic(25);
-      }
+      gotReply = true;
+      if (loginWait) { clearTimeout(loginWait); loginWait = null; }
+      document.getElementById('btn-login').textContent = 'Войти';
+      localStorage.setItem('sm_local_auth', JSON.stringify({login, hash64}));
+      if (remember) localStorage.setItem('ml3_session', JSON.stringify({login, hash64}));
+      openMainShell();
+
       if (d.online === false) {
-        state.online = false;
-        setBadge('off', 'OFFLINE');
-        document.getElementById('offline-bar').classList.add('show');
+        lamp.online = false;
+        updateLampConnectionUI(false);
         return;
       }
-      document.getElementById('offline-bar').classList.remove('show');
-      setBadge('on', 'ONLINE');
-      if (!sendTimer) applyTelemetry(d);
+      lamp.online = true;
+      updateLampConnectionUI(true);
+      if (!sendTimer) syncLampState(d);
     } catch (err) {}
   });
-
-  mqttClient.on('offline', () => setBadge('wait', 'Нет сети'));
 }
 
-function enterMainApp() {
-  document.getElementById('login-view').style.display = 'none';
-  document.getElementById('main-app').style.display = 'block';
-  document.getElementById('sec-new-login').value = session.login;
-  document.getElementById('prof-login-tag').textContent = '@' + session.login;
+function openMainShell() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-shell').style.display = 'block';
+  document.getElementById('prof-login-badge').textContent = '@' + session.login;
+  document.getElementById('sec-login').value = session.login;
 }
 
 function logout() {
-  haptic(18);
   localStorage.removeItem('ml3_session');
-  session = {login:'', hash64:'', chan:'', tok:''};
   document.getElementById('in-pass').value = '';
-  showLoginScreen();
+  showLogin();
 }
 
-function setBadge(mode, txt) {
-  document.getElementById('conn-dot').className = 's-dot ' + (mode === 'on' ? 'on' : (mode === 'wait' ? 'wait' : ''));
-  document.getElementById('conn-txt').textContent = txt;
+function changeAccountCredentials() {
+  const oldP = document.getElementById('sec-old').value;
+  const newL = document.getElementById('sec-login').value.trim().toLowerCase();
+  const newP = document.getElementById('sec-pass').value;
+
+  if (makeAuthHash(session.login, oldP) !== session.hash64) { toast('❌ Неверный текущий пароль'); return; }
+  if (newL.length < 2 || newP.length < 4) { toast('Логин от 2 симв., пароль от 4 симв.'); return; }
+
+  const newHash = makeAuthHash(newL, newP);
+  if (mqttClient && lamp.online) {
+    const qs = new URLSearchParams({tok:session.tok, new_login:newL, new_hash:newHash, pname:prefs.name}).toString();
+    mqttClient.publish(`ml3/${session.chan}/cmd`, qs);
+  }
+  localStorage.setItem('sm_local_auth', JSON.stringify({login:newL, hash64:newHash}));
+  localStorage.setItem('ml3_session', JSON.stringify({login:newL, hash64:newHash}));
+  document.getElementById('sec-old').value = '';
+  document.getElementById('sec-pass').value = '';
+  toast(lamp.online ? '🔐 Логин и пароль обновлены на сайте и в устройстве!' : '🔐 Логин и пароль обновлены локально!');
+  setTimeout(() => startSession(newL, newHash, false, true), 550);
 }
 
-// ==================== ОТПРАВКА КОМАНД И СМЕНА ПАРОЛЯ ====================
-function sendCmd(params) {
+// ==================== 10. УПРАВЛЕНИЕ СВЕТОМ И СТУДИЯ 16 LED ====================
+function updateLampConnectionUI(isOnline) {
+  document.getElementById('lamp-dot').className = isOnline ? 'lamp-dot on' : 'lamp-dot off';
+  document.getElementById('home-lamp-badge').textContent = isOnline ? 'Устройство ONLINE' : 'Устройство OFFLINE';
+  document.getElementById('dev-status').textContent = isOnline ? 'ONLINE' : 'OFFLINE';
+  document.getElementById('dev-status').style.color = isOnline ? '#34d399' : 'var(--muted)';
+}
+
+function sendLampCmd(params) {
   if (!mqttClient || !session.tok) return;
   if (sendTimer) clearTimeout(sendTimer);
   sendTimer = setTimeout(() => {
-    const full = Object.assign({tok: session.tok}, params);
-    const qs = new URLSearchParams(full).toString();
+    const qs = new URLSearchParams(Object.assign({tok:session.tok}, params)).toString();
     sendTimer = null;
     mqttClient.publish(`ml3/${session.chan}/cmd`, qs);
   }, 45);
 }
 
-function selectAva(idx) {
-  haptic(10);
-  state.pava = idx;
-  document.querySelectorAll('.ava-opt').forEach((el, i) => el.className = (i === idx) ? 'ava-opt active' : 'ava-opt');
-  document.getElementById('hdr-ava').textContent = AVATARS[idx] || '☣️';
-}
-function selectSkin(idx) {
-  haptic(10);
-  state.pskin = idx;
-  applySkin(idx);
-}
-function saveProfileAppearance() {
-  const nm = document.getElementById('prof-name').value.trim() || 'Тимофей';
-  state.pname = nm;
-  document.getElementById('hdr-name').textContent = nm;
-  sendCmd({pname: nm, pava: state.pava, pskin: state.pskin});
-  toast('Профиль сохранён в банку!');
-}
-
-function changeCredentials() {
-  const oldP = document.getElementById('sec-old-pass').value;
-  const newL = document.getElementById('sec-new-login').value.trim().toLowerCase();
-  const newP = document.getElementById('sec-new-pass').value;
-
-  if (!oldP) { toast('Введите текущий пароль'); return; }
-  if (makeAuthHash(session.login, oldP) !== session.hash64) {
-    toast('❌ Неверный текущий пароль!');
-    haptic(40);
-    return;
+function syncLampState(d) {
+  lamp = Object.assign(lamp, d);
+  if (d.pname && !localStorage.getItem('sm_prefs')) {
+    prefs.name = d.pname; tickClock();
   }
-  if (newL.length < 2) { toast('Логин слишком короткий'); return; }
-  if (newP.length < 4) { toast('Пароль должен быть от 4 символов'); return; }
-  if (!state.online)   { toast('Банка должна быть ONLINE для записи пароля'); return; }
+  document.getElementById('btn-lamp-pwr').textContent = lamp.on ? 'Выключить' : 'Включить';
+  document.getElementById('home-pwr-btn').textContent = lamp.on ? '⚡ Вкл' : 'Выкл';
 
-  const newHash64 = makeAuthHash(newL, newP);
-  const nm = document.getElementById('prof-name').value.trim() || state.pname;
-
-  // Отправляем зашифрованную команду смены доступа на старый канал
-  const payload = new URLSearchParams({
-    tok: session.tok,
-    new_login: newL,
-    new_hash: newHash64,
-    pname: nm,
-    pava: state.pava,
-    pskin: state.pskin
-  }).toString();
-
-  mqttClient.publish(`ml3/${session.chan}/cmd`, payload);
-  localStorage.setItem('ml3_session', JSON.stringify({login: newL, hash64: newHash64}));
-  document.getElementById('sec-old-pass').value = '';
-  document.getElementById('sec-new-pass').value = '';
-  toast('🔐 Логин и пароль обновлены!');
-  haptic(30);
-
-  setTimeout(() => activateSession(newL, newHash64, false, true), 650);
-}
-
-// ==================== СИНХРОНИЗАЦИЯ UI ====================
-function updateSlidersUI() {
-  const bp = Math.round(state.bri * 100 / 255);
-  const sp = Math.round(state.spd * 100 / 255);
-  document.getElementById('fill-bri').style.width = bp + '%';
-  document.getElementById('val-bri').textContent  = bp + '%';
-  document.getElementById('fill-spd').style.width = sp + '%';
-  document.getElementById('val-spd').textContent  = sp + '%';
-}
-
-function fmtUp(s) {
-  if (!s) return '0м';
-  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
-  return h > 0 ? `${h}ч ${m}м` : `${m}м ${s%60}с`;
-}
-
-function applyTelemetry(d) {
-  state = Object.assign(state, d);
-
-  document.getElementById('hdr-name').textContent = state.pname || 'Тимофей';
-  document.getElementById('hdr-ava').textContent  = AVATARS[state.pava] || '☣️';
-  if (document.activeElement !== document.getElementById('prof-name')) {
-    document.getElementById('prof-name').value = state.pname || '';
-  }
-  if (d.login) {
-    document.getElementById('prof-login-tag').textContent = '@' + d.login;
-  }
-  document.querySelectorAll('.ava-opt').forEach((el, i) => el.className = (i === state.pava) ? 'ava-opt active' : 'ava-opt');
-  applySkin(state.pskin || 0);
-
-  const pb = document.getElementById('btn-pwr');
-  pb.textContent = state.on ? '⚡ ВКЛЮЧЕНО' : '🌙 ВЫКЛЮЧЕНО';
-  pb.className = state.on ? 'pwr-toggle' : 'pwr-toggle off';
-
-  updateSlidersUI();
+  const bp = Math.round(lamp.bri * 100 / 255), sp = Math.round(lamp.spd * 100 / 255);
+  setSliderVisual('bri', bp, bp + '%');
+  setSliderVisual('hbri', bp, bp + '%');
+  setSliderVisual('spd', sp, sp + '%');
 
   EFFECTS.forEach(e => {
-    const c = document.getElementById('fx-' + e.id);
-    if (c) c.className = (e.id === state.fx) ? 'fx-card active' : 'fx-card';
+    const el = document.getElementById('fx-' + e.id);
+    if (el) el.className = (e.id === lamp.fx) ? 'fx-tile active' : 'fx-tile';
   });
-  document.getElementById('cur-fx-name').textContent = (EFFECTS[state.fx] || EFFECTS[0]).name;
+  document.getElementById('fx-active-lbl').textContent = (EFFECTS[lamp.fx] || EFFECTS[0]).name;
+  document.getElementById('cp-top').value = lamp.top;
+  document.getElementById('cp-bot').value = lamp.bot;
+  document.getElementById('chk-split').checked = !!lamp.split;
+  document.getElementById('cp-bot-wrap').style.display = lamp.split ? 'flex' : 'none';
 
-  document.getElementById('cp-top').value = state.top;
-  document.getElementById('cp-bot').value = state.bot;
-  document.getElementById('chk-split').checked = !!state.split;
-  document.getElementById('wrap-cp-bot').style.display = state.split ? 'flex' : 'none';
-  document.getElementById('lbl-cp-top').textContent = state.split ? 'Верхнее кольцо' : 'Основной цвет';
+  const totMa = (d.ledMa || 18) + 68;
+  const hrs = (1985 / Math.max(35, totMa)).toFixed(1);
+  document.getElementById('l-ma').textContent = totMa + ' мА';
+  if (d.tempC !== undefined) document.getElementById('l-temp').textContent = d.tempC.toFixed(1) + ' °C';
 
-  const totalMa = (d.ledMa || 18) + 68;
-  const hrs = (1985 / Math.max(35, totalMa)).toFixed(1);
-  document.getElementById('t-ma').textContent  = totalMa + ' мА';
-  document.getElementById('t-hrs').textContent = '~' + hrs + ' ч';
-  document.getElementById('t-tch').textContent = (d.touches || 0) + ' раз';
-  if (d.tempC !== undefined) {
-    document.getElementById('t-temp').textContent = d.tempC.toFixed(1) + ' °C';
-    document.getElementById('m-temp').textContent = d.tempC.toFixed(1) + ' °C';
-  }
+  document.getElementById('d-ssid').textContent = d.staSsid || '--';
+  document.getElementById('d-ip').textContent   = d.staIp || '--';
+  document.getElementById('d-rssi').textContent = (d.rssi || 0) + ' дБм';
+  document.getElementById('d-hrs').textContent  = '~' + hrs + ' ч';
+  document.getElementById('d-up').textContent   = d.uptime ? `${Math.floor(d.uptime/60)} мин` : '--';
+  document.getElementById('d-tch').textContent  = (d.touches || 0) + ' раз';
+  document.getElementById('d-lt').textContent   = d.touches > 0 ? `${d.lastTouchAgo} с назад` : 'не было';
+  document.getElementById('d-lim').textContent  = (d.maxMa || 500) + ' мА';
 
-  document.getElementById('m-ssid').textContent = d.staSsid || '--';
-  document.getElementById('m-ip').textContent   = d.staIp || '--';
-  document.getElementById('m-rssi').textContent = (d.rssi || 0) + ' дБм';
-  document.getElementById('m-up').textContent   = fmtUp(d.uptime);
-  document.getElementById('m-lt').textContent   = (d.touches > 0) ? (d.lastTouchAgo + ' с назад') : 'не было';
-  document.getElementById('m-lim').textContent  = (d.maxMa || 500) + ' мА';
-  document.getElementById('m-bat').textContent  = (d.adc && d.batV > 1) ? `${d.batPct}% (${d.batV.toFixed(2)}В)` : 'Выкл';
+  const tVals = [0,15,30,60,120];
+  document.querySelectorAll('#lamp-tmr-row .btn-soft').forEach((b, i) => b.className = (tVals[i] === lamp.tmr) ? 'btn-soft active' : 'btn-soft');
 
-  const vals = [0,15,30,60,120];
-  document.querySelectorAll('#tmr-row .seg-btn').forEach((b, i) => b.className = (vals[i] === state.tmr) ? 'seg-btn active' : 'seg-btn');
-
-  updateStudioNodes();
+  updateStudioDots();
   renderPresets();
 }
 
-function buildStudioRings() {
+function toggleLampPower() { lamp.on = !lamp.on; syncLampState(lamp); sendLampCmd({on:lamp.on?1:0}); }
+function selectLampFx(id)  { lamp.fx = id; lamp.on = true; syncLampState(lamp); sendLampCmd({on:1, fx:id}); }
+function onColorChange() {
+  lamp.top = document.getElementById('cp-top').value;
+  lamp.bot = document.getElementById('cp-bot').value;
+  lamp.split = document.getElementById('chk-split').checked;
+  document.getElementById('cp-bot-wrap').style.display = lamp.split ? 'flex' : 'none';
+  sendLampCmd({top:lamp.top.slice(1), bot:lamp.bot.slice(1), split:lamp.split?1:0, fx:lamp.fx});
+}
+function setLampTimer(m) { lamp.tmr = m; syncLampState(lamp); sendLampCmd({tmr:m}); toast(m ? `Таймер сна: ${m} мин` : 'Таймер выкл'); }
+function remoteForceAp() { sendLampCmd({force_ap:1}); toast('Точка настройки Wi-Fi включена на 5 мин'); }
+
+function buildStudioSvg() {
   ['top','bot'].forEach((w, rIdx) => {
-    const svg = document.getElementById('svg-' + w);
-    let h = '<circle cx="60" cy="60" r="41" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="11"/>';
+    let h = '<circle cx="60" cy="60" r="40" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="10"/>';
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-      const cx = (60 + 41 * Math.cos(a)).toFixed(1), cy = (60 + 41 * Math.sin(a)).toFixed(1);
-      const idx = rIdx * 8 + i;
-      h += `<circle class="led-node" id="nd-${idx}" cx="${cx}" cy="${cy}" r="10.5" fill="#39ff14" onclick="paintNode(${idx})"/>`;
+      const cx = (60 + 40 * Math.cos(a)).toFixed(1), cy = (60 + 40 * Math.sin(a)).toFixed(1), idx = rIdx*8 + i;
+      h += `<circle class="led-dot" id="ld-${idx}" cx="${cx}" cy="${cy}" r="10" fill="#39ff14" onclick="paintLed(${idx})"/>`;
     }
-    svg.innerHTML = h;
+    document.getElementById('svg-' + w).innerHTML = h;
   });
 }
-function updateStudioNodes() {
-  const arr = (state.pix || '').split(',');
+function updateStudioDots() {
+  const a = (lamp.pix || '').split(',');
   for (let i = 0; i < 16; i++) {
-    const el = document.getElementById('nd-' + i);
-    if (el && arr[i]) el.setAttribute('fill', '#' + arr[i]);
+    const el = document.getElementById('ld-' + i);
+    if (el && a[i]) el.setAttribute('fill', '#' + a[i]);
   }
 }
-function paintNode(idx) {
-  haptic(10);
-  const hex = document.getElementById('brush-col').value.substring(1);
-  const arr = (state.pix || '').split(',');
-  while (arr.length < 16) arr.push('39ff14');
-  arr[idx] = hex; state.pix = arr.join(','); state.fx = 9;
-  updateStudioNodes();
-  sendCmd({fx:9, pix:idx+':'+hex});
+function paintLed(idx) {
+  const hex = document.getElementById('cp-top').value.slice(1);
+  const a = (lamp.pix || '').split(','); while (a.length < 16) a.push('39ff14');
+  a[idx] = hex; lamp.pix = a.join(','); lamp.fx = 9;
+  updateStudioDots(); sendLampCmd({fx:9, pix:idx+':'+hex});
 }
 function fillRing(rIdx) {
-  haptic(14);
-  const hex = document.getElementById('brush-col').value.substring(1);
-  const arr = (state.pix || '').split(',');
-  while (arr.length < 16) arr.push('39ff14');
-  for (let i = 0; i < 8; i++) arr[rIdx*8+i] = hex;
-  state.pix = arr.join(','); state.fx = 9;
-  updateStudioNodes();
-  sendCmd({fx:9, pixfill:rIdx+':'+hex});
+  const hex = document.getElementById('cp-top').value.slice(1);
+  const a = (lamp.pix || '').split(','); while (a.length < 16) a.push('39ff14');
+  for (let i = 0; i < 8; i++) a[rIdx*8+i] = hex;
+  lamp.pix = a.join(','); lamp.fx = 9;
+  updateStudioDots(); sendLampCmd({fx:9, pixfill:rIdx+':'+hex});
 }
 function renderPresets() {
   let h = '';
   for (let i = 0; i < 4; i++) {
-    const cls = (state.presets && state.presets[i]) ? 'btn-ghost saved' : 'btn-ghost';
-    h += `<div class="pre-box">
-      <button class="${cls}" onclick="haptic();sendCmd({preset_load:${i}});toast('Пресет #${i+1}')">#${i+1}</button>
-      <button class="btn-mini" onclick="haptic();sendCmd({preset_save:${i}});toast('Сохранён #${i+1}')">СОХР</button>
+    const act = lamp.presets && lamp.presets[i];
+    h += `<div style="display:flex;flex-direction:column;gap:4px">
+      <button class="btn-soft ${act?'active':''}" onclick="sendLampCmd({preset_load:${i}});toast('Пресет #${i+1}')">#${i+1}</button>
+      <button class="btn-soft" style="padding:4px;font-size:10px;opacity:.75" onclick="sendLampCmd({preset_save:${i}});toast('Сохранён #${i+1}')">СОХР</button>
     </div>`;
   }
   document.getElementById('preset-grid').innerHTML = h;
 }
 
-function togglePower() { haptic(18); state.on = !state.on; sendCmd({on:state.on?1:0}); }
-function selectFx(id)  { haptic(12); state.fx = id; state.on = true; sendCmd({on:1, fx:id}); }
-function pickSwatch(hex) {
-  haptic(10);
-  document.getElementById('cp-top').value = hex;
-  document.getElementById('brush-col').value = hex;
-  if (!state.split) document.getElementById('cp-bot').value = hex;
-  if (state.fx !== 0 && state.fx !== 2 && state.fx !== 6) state.fx = 0;
-  onColorPick();
-}
-function onColorPick() {
-  state.top = document.getElementById('cp-top').value;
-  state.bot = document.getElementById('cp-bot').value;
-  state.split = document.getElementById('chk-split').checked;
-  document.getElementById('wrap-cp-bot').style.display = state.split ? 'flex' : 'none';
-  sendCmd({top:state.top.substring(1), bot:state.bot.substring(1), split:state.split?1:0, fx:state.fx});
-}
-function setTimer(m) { haptic(12); state.tmr = m; sendCmd({tmr:m}); toast(m ? `Таймер сна: ${m} мин` : 'Таймер выключен'); }
-function remoteOpenAp() { haptic(20); sendCmd({force_ap:1}); toast('Точка Monster-Lamp включена на 5 мин!'); }
-
-// ==================== ЖИВОЙ 3D РЕНДЕР СВЕЧЕНИЯ НА NANO-BANANA БАНКЕ ====================
-function animate3dCan(ts) {
-  const img   = document.getElementById('can-img');
-  const tint  = document.getElementById('can-tint');
-  const bloom = document.getElementById('can-bloom');
-  const box   = document.getElementById('can-box');
-
-  if (!img) { requestAnimationFrame(animate3dCan); return; }
-
-  if (!state.on) {
-    img.style.filter = 'brightness(0.26) contrast(1.08)';
-    tint.style.background = '#111';
-    bloom.style.opacity = '0';
-    box.style.boxShadow = '0 12px 28px rgba(0,0,0,.9)';
+// Живая анимация архитектурных колец
+function animateRingsViz(ts) {
+  const rt = document.getElementById('viz-ring-top');
+  const rb = document.getElementById('viz-ring-bot');
+  const halo = document.getElementById('orb-halo');
+  const core = document.getElementById('viz-core');
+  if (!lamp.on) {
+    rt.setAttribute('stroke', 'rgba(255,255,255,0.12)');
+    rb.setAttribute('stroke', 'rgba(255,255,255,0.1)');
+    core.setAttribute('fill-opacity', '0.15');
+    halo.style.opacity = '0';
   } else {
-    const t = ts * 0.001 * (0.45 + state.spd / 105);
-    const briRatio = 0.35 + (state.bri / 255) * 0.65;
-    let cT = state.top, cB = state.split ? state.bot : state.top, pulse = 1.0;
-
-    if (state.fx === 1) { // Toxic
-      cT = '#39ff14'; cB = '#0ea800';
-      pulse = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.1));
-    } else if (state.fx === 2) { // Reactor
-      const w = 0.5 + 0.5 * Math.sin(t * 2.7);
-      cT = w > 0.5 ? state.top : '#103010';
-      cB = w <= 0.5 ? state.top : '#103010';
-    } else if (state.fx === 3) { // Lightning
-      pulse = (Math.sin(t * 17) > 0.92 || Math.sin(t * 29) > 0.95) ? 1.35 : 0.28;
-      cT = '#e2ffea'; cB = '#39ff14';
-    } else if (state.fx === 4) { // Fire
-      cT = '#ff7b00'; cB = '#ff1e00';
-      pulse = 0.78 + 0.22 * Math.sin(t * 9.5);
-    } else if (state.fx === 5) { // Spectrum
-      const h = (ts * 0.05) % 360;
-      cT = `hsl(${h},100%,54%)`; cB = `hsl(${(h+60)%360},100%,50%)`;
-    } else if (state.fx === 6) { // Heartbeat
-      const p = ts % 1300;
-      pulse = (p < 120 || (p > 210 && p < 330)) ? 1.15 : 0.3;
-    } else if (state.fx === 7) { // Sleep
-      cT = '#ff7300'; cB = '#d94400'; pulse = 0.8;
-    } else if (state.fx === 8) { // Aurora
-      cT = `hsl(${135 + 45*Math.sin(t*1.4)},95%,54%)`;
-      cB = `hsl(${180 + 55*Math.cos(t*1.1)},95%,48%)`;
-    } else if (state.fx === 9) { // Studio
-      const a = (state.pix || '39ff14').split(',');
-      cT = '#' + (a[0] || '39ff14'); cB = '#' + (a[8] || a[0] || '39ff14');
-    }
-
-    const lum = Math.min(1.25, briRatio * pulse);
-    img.style.filter = `brightness(${(0.45 + lum * 0.7).toFixed(2)}) contrast(1.08)`;
-    tint.style.background = `linear-gradient(180deg, ${cT} 0%, ${cT} 50%, ${cB} 100%)`;
-    bloom.style.background = `radial-gradient(circle, ${cT} 0%, transparent 70%)`;
-    bloom.style.opacity = (0.18 + lum * 0.36).toFixed(2);
-    box.style.boxShadow = `0 12px 28px rgba(0,0,0,.9), 0 0 26px ${cT}33`;
+    const t = ts * 0.001 * (0.4 + lamp.spd / 110);
+    const bOp = 0.3 + (lamp.bri / 255) * 0.7;
+    let cT = lamp.top, cB = lamp.split ? lamp.bot : lamp.top, op = bOp;
+    if (lamp.fx === 1) { cT='#4ade80'; cB='#10b981'; op = bOp*(0.45+0.55*(0.5+0.5*Math.sin(t*2))); }
+    else if (lamp.fx === 2) { const w=Math.sin(t*2.6)>0; cT=w?lamp.top:'#1e293b'; cB=!w?lamp.top:'#1e293b'; }
+    else if (lamp.fx === 3) { op=(Math.sin(t*17)>0.92)?1:0.25; cT='#f0f9ff'; cB='#38bdf8'; }
+    else if (lamp.fx === 4) { cT='#fb923c'; cB='#ef4444'; op=bOp*(0.78+0.22*Math.sin(t*9)); }
+    else if (lamp.fx === 5) { const h=(ts*0.05)%360; cT=`hsl(${h},95%,60%)`; cB=`hsl(${(h+65)%360},95%,55%)`; }
+    else if (lamp.fx === 6) { const p=ts%1300; op=bOp*((p<120||(p>210&&p<330))?1:0.28); }
+    else if (lamp.fx === 7) { cT='#fbbf24'; cB='#d97706'; }
+    else if (lamp.fx === 8) { cT=`hsl(${145+40*Math.sin(t*1.3)},90%,56%)`; cB=`hsl(${195+50*Math.cos(t)},90%,54%)`; }
+    else if (lamp.fx === 9) { const a=(lamp.pix||'39ff14').split(','); cT='#'+(a[0]||'39ff14'); cB='#'+(a[8]||a[0]||'39ff14'); }
+    rt.setAttribute('stroke', cT); rb.setAttribute('stroke', cB);
+    rt.setAttribute('stroke-opacity', op.toFixed(2)); rb.setAttribute('stroke-opacity', op.toFixed(2));
+    core.setAttribute('fill', cT); core.setAttribute('fill-opacity', (op*0.9).toFixed(2));
+    halo.style.background = `radial-gradient(circle, ${cT} 0%, ${cB} 50%, transparent 72%)`;
+    halo.style.opacity = (op * 0.55).toFixed(2);
   }
-  requestAnimationFrame(animate3dCan);
+  requestAnimationFrame(animateRingsViz);
 }
 
-window.addEventListener('DOMContentLoaded', init);
+function saveLocalProfile() {
+  prefs.name   = document.getElementById('p-name').value.trim()   || 'Тимофей';
+  prefs.status = document.getElementById('p-status').value.trim() || 'Чиллим и собираем проект ✨';
+  prefs.gh     = document.getElementById('p-gh').value.trim()     || 'Kykichit';
+  document.getElementById('buddy-status').textContent = prefs.status;
+  document.getElementById('lock-title').textContent   = prefs.name;
+  localStorage.setItem('sm_prefs', JSON.stringify(prefs));
+  tickClock();
+  if (lamp.online) sendLampCmd({pname: prefs.name});
+}
+
+// ==================== СТАРТ ====================
+async function boot() {
+  const savedP = JSON.parse(localStorage.getItem('sm_prefs') || 'null');
+  if (savedP) prefs = Object.assign(prefs, savedP);
+
+  document.getElementById('p-name').value   = prefs.name;
+  document.getElementById('p-status').value = prefs.status;
+  document.getElementById('p-city').value   = prefs.city;
+  document.getElementById('p-gh').value     = prefs.gh;
+  document.getElementById('buddy-status').textContent = prefs.status;
+  document.getElementById('lock-title').textContent   = prefs.name;
+  document.getElementById('focus-stat').textContent   = `Сегодня: ${prefs.focusToday || 0} мин`;
+
+  document.getElementById('fx-grid').innerHTML = EFFECTS.map(e => `
+    <button class="fx-tile" id="fx-${e.id}" onclick="selectLampFx(${e.id})">
+      <span class="fx-dot" style="background:${e.col};box-shadow:0 0 8px ${e.col}"></span>
+      <span style="font-size:13px;font-weight:700">${e.name}</span>
+    </button>
+  `).join('');
+
+  document.getElementById('swatches').innerHTML = SWATCHES.map(c =>
+    `<div class="sw" style="background:${c}" onclick="document.getElementById('cp-top').value='${c}';if(!lamp.split)document.getElementById('cp-bot').value='${c}';if(![0,2,6,9].includes(lamp.fx))lamp.fx=0;onColorChange()"></div>`
+  ).join('');
+
+  document.getElementById('wall-grid').innerHTML = WALL_PRESETS.map(w =>
+    `<div class="wall-thumb ${w.cls}" onclick="applyWallpaper(${w.id})">${w.name}</div>`
+  ).join('');
+
+  await renderStickerGrid();
+  await applyWallpaper(prefs.wallIdx);
+  setAccentColor(prefs.accent, false);
+  await applySticker(prefs.stickerIdx);
+  setStickerShape(prefs.stickerShape);
+  document.documentElement.classList.toggle('calm-motion', prefs.calm);
+  document.documentElement.style.setProperty('--wall-blur', prefs.blur + 'px');
+  document.documentElement.style.setProperty('--wall-dim', (prefs.dim / 100).toFixed(2));
+  setSliderVisual('blur', Math.round(prefs.blur * 100 / 24), prefs.blur + 'px');
+  setSliderVisual('dim', prefs.dim, prefs.dim + '%');
+  setSliderVisual('vol', prefs.vol, prefs.vol + '%');
+  updateThemeButtons();
+
+  bindSmoothSlider('sl-bri', 2, 255, v => { lamp.bri = v; const p=Math.round(v*100/255); setSliderVisual('bri',p,p+'%'); setSliderVisual('hbri',p,p+'%'); sendLampCmd({bri:v}); });
+  bindSmoothSlider('sl-home-bri', 2, 255, v => { lamp.bri = v; const p=Math.round(v*100/255); setSliderVisual('bri',p,p+'%'); setSliderVisual('hbri',p,p+'%'); sendLampCmd({bri:v}); });
+  bindSmoothSlider('sl-spd', 0, 255, v => { lamp.spd = v; const p=Math.round(v*100/255); setSliderVisual('spd',p,p+'%'); sendLampCmd({spd:v}); });
+  bindSmoothSlider('sl-vol', 0, 100, v => { prefs.vol = v; setSliderVisual('vol',v,v+'%'); if(gainNode) gainNode.gain.value=(v/100)*0.45; saveLocalProfile(); });
+  bindSmoothSlider('sl-blur', 0, 24, v => { prefs.blur = v; document.documentElement.style.setProperty('--wall-blur',v+'px'); setSliderVisual('blur',Math.round(v*100/24),v+'px'); saveLocalProfile(); });
+  bindSmoothSlider('sl-dim', 0, 75, v => { prefs.dim = v; document.documentElement.style.setProperty('--wall-dim',(v/100).toFixed(2)); setSliderVisual('dim',Math.round(v*100/75),v+'%'); saveLocalProfile(); });
+
+  buildStudioSvg();
+  renderTodos();
+  renderStash();
+  buildWeekStrip();
+  tickClock();
+  setInterval(tickClock, 10000);
+  fetchWeather();
+  requestAnimationFrame(animateRingsViz);
+
+  try {
+    const s = JSON.parse(localStorage.getItem('ml3_session') || 'null');
+    if (s && s.hash64 && s.hash64.length === 64) {
+      startSession(s.login, s.hash64, false, true);
+      return;
+    }
+  } catch (e) {}
+  showLogin();
+}
+
+window.addEventListener('DOMContentLoaded', boot);
 </script>
 </body>
 </html>

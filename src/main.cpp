@@ -13,7 +13,7 @@
 
 #include "config.h"
 #include "effects.h"
-#include "can_hero_jpg.h"
+#include "sticker_dog_png.h"
 #include "web_ui.h"
 
 // ======================== ГЛОБАЛЬНЫЕ ОБЪЕКТЫ =============================
@@ -785,9 +785,9 @@ void setupWebRoutes() {
     server.collectHeaders(headerKeys, 1);
 
     server.on("/", HTTP_GET, []() { server.send_P(200, "text/html; charset=utf-8", MONSTER_INDEX_HTML); });
-    server.on("/can-hero.jpg", HTTP_GET, []() {
+    server.on("/sticker-dog.png", HTTP_GET, []() {
         server.sendHeader("Cache-Control", "public, max-age=86400");
-        server.send_P(200, "image/jpeg", (const char*)CAN_HERO_JPG, CAN_HERO_JPG_LEN);
+        server.send_P(200, "image/png", (const char*)STICKER_DOG_PNG, STICKER_DOG_PNG_LEN);
     });
     server.on("/manifest.json", HTTP_GET, []() { server.send_P(200, "application/manifest+json", MONSTER_MANIFEST_JSON); });
     server.on("/icon.svg", HTTP_GET, []() { server.send_P(200, "image/svg+xml", MONSTER_ICON_SVG); });

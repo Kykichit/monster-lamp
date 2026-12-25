@@ -1,10 +1,10 @@
 {
-  "name": "Monster Lamp Cloud",
-  "short_name": "Monster",
+  "name": "Smooth — Personal Hub & Light",
+  "short_name": "Smooth",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#050705",
-  "theme_color": "#050705",
+  "background_color": "#0c0d16",
+  "theme_color": "#0c0d16",
   "orientation": "portrait",
   "icons": [
     {
