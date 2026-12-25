@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050705">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Monster">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>MONSTER LAMP — Cloud Control</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<style>
+:root{
+  --bg:#050705;--card:#0c110c;--card2:#080c08;--border:#1b291b;
+  --neon:#39ff14;--neon-glow:rgba(57,255,20,.24);--neon-soft:rgba(57,255,20,.12);
+  --amber:#ffa600;--danger:#ff4242;--text:#eef7ee;--muted:#7b937b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:radial-gradient(circle at 50% 0%,#112611 0%,var(--bg) 54%);
+  color:var(--text);min-height:100vh;max-width:480px;margin:0 auto;
+  padding:env(safe-area-inset-top,12px) 14px calc(env(safe-area-inset-bottom,16px) + 78px);
+}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 2px 14px}
+.logo{font-size:18px;font-weight:900;letter-spacing:1.4px}
+.logo b{color:var(--neon);text-shadow:0 0 12px var(--neon)}
+.logo small{font-size:10px;color:var(--muted);font-weight:700;margin-left:4px;letter-spacing:.6px}
+.chips{display:flex;gap:6px;align-items:center}
+.chip{
+  font-size:11px;font-weight:700;padding:5px 10px;border-radius:99px;
+  background:var(--card);border:1px solid var(--border);color:var(--muted);
+  display:flex;align-items:center;gap:6px;
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--danger)}
+.dot.on{background:var(--neon);box-shadow:0 0 9px var(--neon)}
+.dot.wait{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:14px;margin-bottom:12px}
+.sec-hdr{
+  font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;
+  color:var(--muted);margin-bottom:11px;display:flex;justify-content:space-between;align-items:center;
+}
+
+/* Экран привязки по ключу */
+.pair-box{text-align:center;padding:22px 14px}
+.inp{
+  width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--border);
+  background:var(--card2);color:#fff;font-size:15px;font-weight:800;text-align:center;
+  letter-spacing:1.2px;text-transform:uppercase;margin:12px 0 10px;
+}
+.btn-main{
+  width:100%;padding:12px;border-radius:12px;border:1.5px solid var(--neon);
+  background:var(--neon-soft);color:var(--neon);font-size:14px;font-weight:800;cursor:pointer;
+}
+.btn-s{
+  padding:8px 10px;border-radius:10px;border:1px solid var(--border);
+  background:var(--card2);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;
+}
+.btn-s.saved{border-color:#2d6824;color:var(--neon)}
+.btn-xs{padding:4px;border-radius:6px;border:none;background:#152115;color:var(--muted);font-size:10px;font-weight:700;cursor:pointer}
+
+.tab-page{display:none;animation:fadeIn .18s ease}
+.tab-page.active{display:block}
+@keyframes fadeIn{from{opacity:.4;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* Hero & Skins */
+.hero{display:grid;grid-template-columns:122px 1fr;gap:12px;align-items:center}
+.can-svg{width:104px;height:186px;margin:0 auto;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,0,.82))}
+.pwr-btn{
+  width:100%;padding:13px;border-radius:14px;border:1.5px solid var(--neon);
+  background:var(--neon-soft);color:var(--neon);font-size:14px;font-weight:900;
+  letter-spacing:.8px;cursor:pointer;margin-bottom:9px;transition:.15s;
+}
+.pwr-btn.off{border-color:#2c3a2c;background:#101510;color:#6e806e}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.stat{background:var(--card2);border:1px solid var(--border);border-radius:11px;padding:8px 9px}
+.stat-l{font-size:10px;color:var(--muted);text-transform:uppercase}
+.stat-v{font-size:13.5px;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+
+.fx-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fx-btn{
+  background:var(--card2);border:1px solid var(--border);border-radius:12px;
+  padding:9px 4px;color:var(--text);font-size:11.5px;font-weight:700;
+  cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;
+}
+.fx-btn.active{border-color:var(--neon);background:var(--neon-soft);box-shadow:0 0 14px var(--neon-glow)}
+.fx-btn i{font-style:normal;font-size:16px}
+
+.sl-wrap{margin-bottom:12px}
+.sl-wrap:last-child{margin-bottom:0}
+.sl-top{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:6px}
+.sl-top b{color:var(--neon)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:7px;border-radius:99px;background:#172317;outline:none}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:21px;height:21px;border-radius:50%;
+  background:var(--neon);box-shadow:0 0 10px var(--neon);border:2px solid #fff;cursor:pointer;
+}
+
+.swatches{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.22);cursor:pointer}
+.cp-row{display:flex;gap:8px;flex-wrap:wrap}
+.cp-box{
+  flex:1;min-width:125px;display:flex;align-items:center;gap:8px;
+  background:var(--card2);border:1px solid var(--border);padding:6px 10px;border-radius:11px;font-size:12px;font-weight:700;
+}
+input[type=color]{-webkit-appearance:none;border:none;width:28px;height:28px;background:none;cursor:pointer}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+input[type=color]::-webkit-color-swatch{border:1px solid rgba(255,255,255,.3);border-radius:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:9px;cursor:pointer}
+.chk input{accent-color:var(--neon);width:16px;height:16px}
+
+.rings-studio{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.ring-box{background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:10px;text-align:center}
+.ring-svg{width:132px;height:132px;margin:4px auto 0;display:block}
+.led-dot{cursor:pointer;stroke:#263826;stroke-width:2}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap}
+.pill{
+  flex:1;min-width:50px;padding:8px 5px;border-radius:10px;border:1px solid var(--border);
+  background:var(--card2);color:var(--text);font-size:12px;font-weight:700;cursor:pointer;text-align:center;
+}
+.pill.active{border-color:var(--neon);background:var(--neon-soft);color:var(--neon)}
+.pre-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.pre-col{display:flex;flex-direction:column;gap:4px}
+
+.offline-alert{
+  background:#210d0d;border:1px solid #5e2222;color:#ff9e9e;
+  padding:11px 13px;border-radius:14px;font-size:12px;margin-bottom:12px;display:none;
+}
+.offline-alert.show{display:block}
+
+.nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:50;
+  background:rgba(8,12,8,.93);backdrop-filter:blur(12px);border-top:1px solid var(--border);
+  display:flex;justify-content:space-around;max-width:480px;margin:0 auto;
+  padding:7px 6px calc(env(safe-area-inset-bottom,6px) + 4px);
+}
+.nav-btn{
+  background:none;border:none;color:var(--muted);font-size:10.5px;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;flex:1;padding:4px 0;
+}
+.nav-btn span:first-child{font-size:17px}
+.nav-btn.active{color:var(--neon)}
+
+.toast{
+  position:fixed;bottom:76px;left:50%;transform:translateX(-50%);
+  background:#122812;border:1px solid var(--neon);color:#fff;
+  padding:8px 16px;border-radius:99px;font-size:12px;font-weight:700;
+  opacity:0;pointer-events:none;transition:.22s;z-index:99;
+}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><b>M</b>ONSTER<small>CLOUD</small></div>
+  <div class="chips">
+    <div class="chip"><span class="dot wait" id="lamp-dot"></span><span id="lamp-status">Ожидание...</span></div>
+  </div>
+</header>
+
+<!-- Модальная карточка привязки по ключу банки (если ключ ещё не введён) -->
+<div id="pair-screen" class="card pair-box" style="display:none">
+  <div style="font-size:36px;margin-bottom:8px">⚡</div>
+  <div style="font-size:17px;font-weight:900;margin-bottom:6px">Привяжите вашу Monster Lamp</div>
+  <div style="font-size:12.5px;color:var(--muted);line-height:1.45">
+    Откройте локальное меню банки (<b>192.168.4.1</b> или <b>monster.local</b> → вкладка <b>Wi-Fi & Облако</b>), скопируйте секретный ключ вида <code>MLXXXXXX-XXXX</code> и вставьте ниже:
+  </div>
+  <input id="key-input" class="inp" placeholder="MLXXXXXX-XXXX">
+  <button class="btn-main" onclick="savePairingKey()">Подключиться к банке</button>
+</div>
+
+<!-- Основной интерфейс после привязки -->
+<div id="app-body" style="display:none">
+  <div id="offline-banner" class="offline-alert">
+    <b>Банка сейчас не в сети (OFFLINE).</b> Проверьте, что питание лампы включено и она находится в зоне знакомого Wi-Fi роутера с интернетом.
+  </div>
+
+  <!-- ВКЛАДКА 1: УПРАВЛЕНИЕ СВЕТОМ -->
+  <div id="tab-light" class="tab-page active">
+    <div class="card hero">
+      <div>
+        <svg class="can-svg" viewBox="0 0 110 200" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="canB" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#0a0c0a"/><stop offset="30%" stop-color="#222822"/>
+              <stop offset="68%" stop-color="#0d100d"/><stop offset="100%" stop-color="#040504"/>
+            </linearGradient>
+            <linearGradient id="clawG" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" id="cg-top" stop-color="#39ff14"/>
+              <stop offset="100%" id="cg-bot" stop-color="#39ff14"/>
+            </linearGradient>
+            <filter id="gl" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="4.5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <ellipse id="top-glow" cx="55" cy="14" rx="26" ry="7" fill="#39ff14" opacity="0.55" filter="url(#gl)"/>
+          <path d="M22 22 L88 22 L95 36 L15 36 Z" fill="#1d3b16" stroke="#39ff14" stroke-opacity="0.35"/>
+          <ellipse cx="55" cy="21" rx="33" ry="5" fill="#29591d" stroke="#4ade80" stroke-width="1"/>
+          <rect x="15" y="36" width="80" height="142" rx="8" fill="url(#canB)" stroke="#263226"/>
+          <path d="M17 176 L93 176 L86 186 L24 186 Z" fill="#1c3017"/>
+          <g id="claws" filter="url(#gl)" fill="url(#clawG)">
+            <path d="M31 58 C36 53,43 56,45 62 C41 88,43 115,40 140 C36 122,35 95,34 68 C31 65,29 62,31 58 Z"/>
+            <path d="M50 53 C56 49,64 53,65 60 C61 90,61 120,58 146 C54 125,53 93,52 64 C49 61,48 58,50 53 Z"/>
+            <path d="M70 58 C76 54,83 58,84 64 C80 90,79 115,76 139 C73 120,72 93,72 68 C69 65,68 62,70 58 Z"/>
+          </g>
+          <text x="55" y="166" text-anchor="middle" fill="#89a189" font-size="9.5" font-weight="900" letter-spacing="1.5">MONSTER</text>
+        </svg>
+      </div>
+      <div>
+        <button id="pwr-btn" class="pwr-btn" onclick="togglePower()">ВКЛЮЧЕНО</button>
+        <div class="grid2">
+          <div class="stat"><div class="stat-l">Температура</div><div class="stat-v" id="st-temp">-- °C</div></div>
+          <div class="stat"><div class="stat-l">Потребление</div><div class="stat-v" id="st-ma">-- мА</div></div>
+          <div class="stat"><div class="stat-l">Запас 18650</div><div class="stat-v" id="st-hrs">~-- ч</div></div>
+          <div class="stat"><div class="stat-l">Касаний банки</div><div class="stat-v" id="st-tch">0</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-hdr"><span>Режимы свечения (10)</span><span id="fx-lbl" style="color:var(--neon)">Toxic</span></div>
+      <div class="fx-grid" id="fx-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="sl-wrap">
+        <div class="sl-top"><span>Яркость</span><b id="lbl-bri">67%</b></div>
+        <input type="range" id="sl-bri" min="2" max="255" value="170" oninput="onSlider()">
+      </div>
+      <div class="sl-wrap">
+        <div class="sl-top"><span>Скорость анимации</span><b id="lbl-spd">50%</b></div>
+        <input type="range" id="sl-spd" min="0" max="255" value="128" oninput="onSlider()">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-hdr"><span>Палитра & Таймер сна</span></div>
+      <div class="swatches" id="swatches"></div>
+      <div class="cp-row">
+        <label class="cp-box"><input type="color" id="cp-top" value="#39ff14" oninput="onColor()"><span>Цвет свечения</span></label>
+        <label class="cp-box" id="cp-bot-box" style="display:none"><input type="color" id="cp-bot" value="#14c800" oninput="onColor()"><span>Нижнее кольцо</span></label>
+      </div>
+      <label class="chk"><input type="checkbox" id="chk-split" onchange="onColor()"><span>Раздельный цвет верхнего и нижнего колец</span></label>
+      <div style="margin-top:12px" class="pill-row" id="tmr-pills">
+        <button class="pill active" onclick="setTimer(0)">Выкл</button>
+        <button class="pill" onclick="setTimer(15)">15 м</button>
+        <button class="pill" onclick="setTimer(30)">30 м</button>
+        <button class="pill" onclick="setTimer(60)">1 ч</button>
+        <button class="pill" onclick="setTimer(120)">2 ч</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 2: СТУДИЯ 16 LED & ПРЕСЕТЫ -->
+  <div id="tab-studio" class="tab-page">
+    <div class="card">
+      <div class="sec-hdr"><span>Удалённая студия 16 LED</span><span style="color:var(--neon)">Живая кисть</span></div>
+      <div class="cp-row" style="margin-bottom:8px">
+        <label class="cp-box"><input type="color" id="studio-brush" value="#39ff14"><span>Цвет кисти</span></label>
+        <button class="btn-s" onclick="fillRing(0)">Залить Верх</button>
+        <button class="btn-s" onclick="fillRing(1)">Залить Низ</button>
+      </div>
+      <div class="rings-studio">
+        <div class="ring-box">
+          <div style="font-size:11px;font-weight:800;color:var(--muted)">ВЕРХНЕЕ КОЛЬЦО</div>
+          <svg class="ring-svg" viewBox="0 0 120 120" id="svg-ring-top"></svg>
+        </div>
+        <div class="ring-box">
+          <div style="font-size:11px;font-weight:800;color:var(--muted)">НИЖНЕЕ КОЛЬЦО</div>
+          <svg class="ring-svg" viewBox="0 0 120 120" id="svg-ring-bot"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-hdr"><span>Пресеты в памяти банки</span></div>
+      <div class="pre-grid" id="pre-grid"></div>
+    </div>
+  </div>
+
+  <!-- ВКЛАДКА 3: МОНИТОРИНГ ЖЕЛЕЗА И WI-FI -->
+  <div id="tab-mon" class="tab-page">
+    <div class="card">
+      <div class="sec-hdr"><span>Удалённая телеметрия банки</span><span id="mon-badge" style="color:var(--neon)">LIVE</span></div>
+      <div class="grid2">
+        <div class="stat"><div class="stat-l">Сеть Wi-Fi банки</div><div class="stat-v" id="m-ssid">--</div></div>
+        <div class="stat"><div class="stat-l">Локальный IP</div><div class="stat-v" id="m-ip">--</div></div>
+        <div class="stat"><div class="stat-l">Сигнал роутера</div><div class="stat-v" id="m-rssi">-- дБм</div></div>
+        <div class="stat"><div class="stat-l">Температура внутри</div><div class="stat-v" id="m-temp">-- °C</div></div>
+        <div class="stat"><div class="stat-l">Время без ребута</div><div class="stat-v" id="m-up">--</div></div>
+        <div class="stat"><div class="stat-l">Последнее касание</div><div class="stat-v" id="m-lt">не было</div></div>
+        <div class="stat"><div class="stat-l">Лимит тока</div><div class="stat-v" id="m-lim">500 мА</div></div>
+        <div class="stat"><div class="stat-l">Заряд АКБ (ADC)</div><div class="stat-v" id="m-bat">Выкл</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-hdr"><span>Смена Wi-Fi сети на банке</span></div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:10px">
+        Нужно переключить банку на другой роутер или телефонный хотспот? Нажмите кнопку ниже (или сделайте <b>5 быстрых касаний</b> пальцем по самой банке) — банка мигнёт голубым светом и на 5 минут включит точку доступа <b>Monster-Lamp</b> (пароль <code>monster123</code>, адрес <code>http://192.168.4.1</code>).
+      </div>
+      <button class="btn-main" onclick="remoteEnableAp()">📶 Включить точку настройки Monster-Lamp на банке</button>
+    </div>
+
+    <div class="card">
+      <div class="sec-hdr"><span>Привязанное устройство</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <code id="cur-key" style="color:var(--neon);font-weight:900;font-size:14px">ML------</code>
+        <div style="display:flex;gap:6px">
+          <button class="btn-s" onclick="shareLink()">Ссылка-ярлык</button>
+          <button class="btn-s" style="color:#ff7b7b" onclick="unpair()">Сменить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" id="nav-light" onclick="switchTab('light')"><span>⚡</span><span>Пульт</span></button>
+    <button class="nav-btn" id="nav-studio" onclick="switchTab('studio')"><span>🎨</span><span>Студия 16 LED</span></button>
+    <button class="nav-btn" id="nav-mon" onclick="switchTab('mon')"><span>📡</span><span>Мониторинг</span></button>
+  </nav>
+</div>
+
+<div class="toast" id="toast">Отправлено</div>
+
+<script>
+const BROKER_WSS = 'wss://broker.emqx.io:8084/mqtt';
+const EFFECTS = [
+  {id:0,name:'Static',ico:'🟢'},{id:1,name:'Toxic',ico:'☣️'},{id:2,name:'Reactor',ico:'⚛️'},
+  {id:3,name:'Lightning',ico:'⚡'},{id:4,name:'Fire',ico:'🔥'},{id:5,name:'Spectrum',ico:'🌈'},
+  {id:6,name:'Heartbeat',ico:'💚'},{id:7,name:'Sleep',ico:'🌙'},{id:8,name:'Aurora',ico:'🌌'},
+  {id:9,name:'16-LED Студия',ico:'🎨'}
+];
+const SWATCHES = ['#39ff14','#00ff8c','#aa00ff','#ff146e','#ff8200','#00c3ff','#ff5500','#ffffff'];
+
+let deviceKey = '';
+let client = null;
+let sendTimer = null;
+let state = {
+  online:false,on:true,fx:1,bri:170,spd:128,top:'#39ff14',bot:'#14c800',split:false,
+  tmr:0,presets:[0,0,0,0],pix:Array(16).fill('39ff14').join(',')
+};
+
+function toast(m) {
+  const el = document.getElementById('toast');
+  el.textContent = m; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function switchTab(t) {
+  ['light','studio','mon'].forEach(id => {
+    document.getElementById('tab-' + id).className = (id === t) ? 'tab-page active' : 'tab-page';
+    document.getElementById('nav-' + id).className = (id === t) ? 'nav-btn active' : 'nav-btn';
+  });
+}
+
+function initCloudApp() {
+  document.getElementById('fx-grid').innerHTML = EFFECTS.map(e =>
+    `<button class="fx-btn" id="fx-${e.id}" onclick="selectFx(${e.id})"><i>${e.ico}</i><span>${e.name}</span></button>`
+  ).join('');
+  document.getElementById('swatches').innerHTML = SWATCHES.map(c =>
+    `<div class="sw" style="background:${c}" onclick="pickSwatch('${c}')"></div>`
+  ).join('');
+  buildStudioRings();
+  renderPresets();
+  requestAnimationFrame(animateCan);
+
+  // Автопривязка через #hash в ссылке или из localStorage
+  const hashKey = location.hash.replace('#', '').trim().toUpperCase();
+  if (hashKey.startsWith('ML') && hashKey.length >= 8) {
+    localStorage.setItem('monster_key', hashKey);
+  }
+  deviceKey = (localStorage.getItem('monster_key') || '').trim().toUpperCase();
+
+  if (!deviceKey) {
+    document.getElementById('pair-screen').style.display = 'block';
+    document.getElementById('app-body').style.display = 'none';
+    setLampBadge('wait', 'Не привязана');
+  } else {
+    startMqttSession();
+  }
+}
+
+function savePairingKey() {
+  const val = document.getElementById('key-input').value.trim().toUpperCase();
+  if (!val || val.length < 6) { toast('Введите корректный ключ ML...'); return; }
+  localStorage.setItem('monster_key', val);
+  deviceKey = val;
+  location.hash = val;
+  startMqttSession();
+}
+
+function unpair() {
+  if (!confirm('Отвязать текущий ключ банки на этом устройстве?')) return;
+  if (client) client.end(true);
+  localStorage.removeItem('monster_key');
+  location.hash = '';
+  location.reload();
+}
+
+function shareLink() {
+  const url = location.origin + location.pathname + '#' + deviceKey;
+  if (navigator.clipboard) navigator.clipboard.writeText(url);
+  toast('Прямая ссылка с ключом скопирована!');
+}
+
+function setLampBadge(mode, txt) {
+  const d = document.getElementById('lamp-dot');
+  d.className = 'dot ' + (mode === 'on' ? 'on' : (mode === 'wait' ? 'wait' : ''));
+  document.getElementById('lamp-status').textContent = txt;
+}
+
+function startMqttSession() {
+  document.getElementById('pair-screen').style.display = 'none';
+  document.getElementById('app-body').style.display = 'block';
+  document.getElementById('cur-key').textContent = deviceKey;
+  setLampBadge('wait', 'Связь с облаком...');
+
+  const topicState = `monsterlamp/${deviceKey}/state`;
+  const topicCmd   = `monsterlamp/${deviceKey}/cmd`;
+
+  if (client) client.end(true);
+  client = mqtt.connect(BROKER_WSS, {
+    clientId: 'MonsterPWA-' + Math.random().toString(16).substring(2, 10),
+    clean: true,
+    reconnectPeriod: 3000
+  });
+
+  client.on('connect', () => {
+    setLampBadge('wait', 'Ждём отклик банки...');
+    client.subscribe(topicState);
+    client.publish(topicCmd, 'ping=1');
+  });
+
+  client.on('message', (t, payload) => {
+    if (t !== topicState) return;
+    try {
+      const d = JSON.parse(payload.toString());
+      if (d.online === false) {
+        state.online = false;
+        setLampBadge('off', 'Банка OFFLINE');
+        document.getElementById('offline-banner').classList.add('show');
+        return;
+      }
+      document.getElementById('offline-banner').classList.remove('show');
+      setLampBadge('on', 'Банка ONLINE');
+      if (!sendTimer) applyTelemetry(d);
+    } catch (e) {}
+  });
+
+  client.on('offline', () => setLampBadge('wait', 'Нет сети...'));
+}
+
+function sendCmd(params) {
+  if (!client || !deviceKey) return;
+  if (sendTimer) clearTimeout(sendTimer);
+  sendTimer = setTimeout(() => {
+    const qs = new URLSearchParams(params).toString();
+    sendTimer = null;
+    client.publish(`monsterlamp/${deviceKey}/cmd`, qs);
+  }, 45);
+}
+
+function fmtUp(s) {
+  if (!s) return '0м';
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60);
+  return h > 0 ? `${h}ч ${m}м` : `${m}м ${s%60}с`;
+}
+
+function applyTelemetry(d) {
+  state = Object.assign(state, d);
+  const pb = document.getElementById('pwr-btn');
+  pb.textContent = state.on ? 'ВКЛЮЧЕНО' : 'ВЫКЛЮЧЕНО';
+  pb.className = state.on ? 'pwr-btn' : 'pwr-btn off';
+
+  EFFECTS.forEach(e => {
+    const b = document.getElementById('fx-' + e.id);
+    if (b) b.className = (e.id === state.fx) ? 'fx-btn active' : 'fx-btn';
+  });
+  document.getElementById('fx-lbl').textContent = (EFFECTS[state.fx] || EFFECTS[0]).name;
+
+  document.getElementById('sl-bri').value = state.bri;
+  document.getElementById('lbl-bri').textContent = Math.round(state.bri * 100 / 255) + '%';
+  document.getElementById('sl-spd').value = state.spd;
+  document.getElementById('lbl-spd').textContent = Math.round(state.spd * 100 / 255) + '%';
+  document.getElementById('cp-top').value = state.top;
+  document.getElementById('cp-bot').value = state.bot;
+  document.getElementById('chk-split').checked = !!state.split;
+  document.getElementById('cp-bot-box').style.display = state.split ? 'flex' : 'none';
+
+  const totalMa = (d.ledMa || 18) + 68;
+  document.getElementById('st-ma').textContent = totalMa + ' мА';
+  document.getElementById('st-hrs').textContent = '~' + (1985 / Math.max(35, totalMa)).toFixed(1) + ' ч';
+  document.getElementById('st-tch').textContent = (d.touches || 0) + ' раз';
+  if (d.tempC !== undefined) {
+    document.getElementById('st-temp').textContent = d.tempC.toFixed(1) + ' °C';
+    document.getElementById('m-temp').textContent = d.tempC.toFixed(1) + ' °C';
+  }
+
+  document.getElementById('m-ssid').textContent = d.staSsid || '--';
+  document.getElementById('m-ip').textContent = d.staIp || '--';
+  document.getElementById('m-rssi').textContent = (d.rssi || 0) + ' дБм';
+  document.getElementById('m-up').textContent = fmtUp(d.uptime);
+  document.getElementById('m-lt').textContent = (d.touches > 0) ? (d.lastTouchAgo + ' с назад') : 'не было';
+  document.getElementById('m-lim').textContent = (d.maxMa || 500) + ' мА';
+  document.getElementById('m-bat').textContent = (d.adc && d.batV > 1) ? `${d.batPct}% (${d.batV.toFixed(2)}В)` : 'Выкл';
+
+  const vals = [0,15,30,60,120];
+  document.querySelectorAll('#tmr-pills .pill').forEach((p, i) => p.className = (vals[i] === state.tmr) ? 'pill active' : 'pill');
+
+  updateStudioDots();
+  renderPresets();
+}
+
+function buildStudioRings() {
+  ['top','bot'].forEach((w, rIdx) => {
+    const svg = document.getElementById('svg-ring-' + w);
+    let h = '<circle cx="60" cy="60" r="40" fill="none" stroke="#1b2b1b" stroke-width="10"/>';
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const cx = (60 + 40 * Math.cos(a)).toFixed(1), cy = (60 + 40 * Math.sin(a)).toFixed(1);
+      const idx = rIdx * 8 + i;
+      h += `<circle class="led-dot" id="s-led-${idx}" cx="${cx}" cy="${cy}" r="10.5" fill="#39ff14" onclick="paintLed(${idx})"/>`;
+    }
+    svg.innerHTML = h;
+  });
+}
+function updateStudioDots() {
+  const arr = (state.pix || '').split(',');
+  for (let i = 0; i < 16; i++) {
+    const el = document.getElementById('s-led-' + i);
+    if (el && arr[i]) el.setAttribute('fill', '#' + arr[i]);
+  }
+}
+function paintLed(idx) {
+  const hex = document.getElementById('studio-brush').value.substring(1);
+  const arr = (state.pix || '').split(',');
+  while (arr.length < 16) arr.push('39ff14');
+  arr[idx] = hex; state.pix = arr.join(','); state.fx = 9;
+  updateStudioDots();
+  sendCmd({fx:9, pix:idx+':'+hex});
+}
+function fillRing(rIdx) {
+  const hex = document.getElementById('studio-brush').value.substring(1);
+  const arr = (state.pix || '').split(',');
+  while (arr.length < 16) arr.push('39ff14');
+  for (let i = 0; i < 8; i++) arr[rIdx*8+i] = hex;
+  state.pix = arr.join(','); state.fx = 9;
+  updateStudioDots();
+  sendCmd({fx:9, pixfill:rIdx+':'+hex});
+}
+function renderPresets() {
+  let h = '';
+  for (let i = 0; i < 4; i++) {
+    const cls = (state.presets && state.presets[i]) ? 'btn-s saved' : 'btn-s';
+    h += `<div class="pre-col"><button class="${cls}" onclick="sendCmd({preset_load:${i}});toast('Пресет #${i+1}')">#${i+1}</button><button class="btn-xs" onclick="sendCmd({preset_save:${i}});toast('Сохранено #${i+1}')">СОХР</button></div>`;
+  }
+  document.getElementById('pre-grid').innerHTML = h;
+}
+
+function togglePower() { state.on = !state.on; sendCmd({on:state.on?1:0}); }
+function selectFx(id) { state.fx = id; state.on = true; sendCmd({on:1, fx:id}); }
+function onSlider() {
+  state.bri = +document.getElementById('sl-bri').value;
+  state.spd = +document.getElementById('sl-spd').value;
+  document.getElementById('lbl-bri').textContent = Math.round(state.bri * 100 / 255) + '%';
+  document.getElementById('lbl-spd').textContent = Math.round(state.spd * 100 / 255) + '%';
+  sendCmd({bri:state.bri, spd:state.spd});
+}
+function pickSwatch(hex) {
+  document.getElementById('cp-top').value = hex;
+  document.getElementById('studio-brush').value = hex;
+  if (!state.split) document.getElementById('cp-bot').value = hex;
+  if (state.fx !== 0 && state.fx !== 2 && state.fx !== 6) state.fx = 0;
+  onColor();
+}
+function onColor() {
+  state.top = document.getElementById('cp-top').value;
+  state.bot = document.getElementById('cp-bot').value;
+  state.split = document.getElementById('chk-split').checked;
+  document.getElementById('cp-bot-box').style.display = state.split ? 'flex' : 'none';
+  sendCmd({top:state.top.substring(1), bot:state.bot.substring(1), split:state.split?1:0, fx:state.fx});
+}
+function setTimer(m) { state.tmr = m; sendCmd({tmr:m}); toast(m ? `Таймер: ${m} мин` : 'Таймер выкл'); }
+function remoteEnableAp() { sendCmd({force_ap:1}); toast('Точка Monster-Lamp включена на 5 мин!'); }
+
+function animateCan(ts) {
+  const claws = document.getElementById('claws');
+  const tg = document.getElementById('top-glow');
+  const ct = document.getElementById('cg-top');
+  const cb = document.getElementById('cg-bot');
+  if (!state.on) {
+    claws.setAttribute('opacity','0.08'); tg.setAttribute('opacity','0');
+  } else {
+    const t = ts * 0.001 * (0.4 + state.spd / 110);
+    const bOp = 0.28 + (state.bri / 255) * 0.72;
+    let cT = state.top, cB = state.split ? state.bot : state.top, op = bOp;
+    if (state.fx === 1) { cT='#39ff14'; cB='#11aa00'; op = bOp * (0.38 + 0.62 * (0.5 + 0.5*Math.sin(t*2.1))); }
+    else if (state.fx === 2) { const w = Math.sin(t*2.8) > 0; cT = w ? state.top : '#0d2b0d'; cB = !w ? state.top : '#0d2b0d'; }
+    else if (state.fx === 3) { op = (Math.sin(t*17)>0.92 || Math.sin(t*29)>0.95) ? 1 : 0.22; cT='#d8ffe2'; cB='#39ff14'; }
+    else if (state.fx === 4) { cT='#ff5a00'; cB='#ff1e00'; op = bOp*(0.75+0.25*Math.sin(t*9)); }
+    else if (state.fx === 5) { const h=(ts*0.05)%360; cT=`hsl(${h},100%,54%)`; cB=`hsl(${(h+55)%360},100%,50%)`; }
+    else if (state.fx === 6) { const p=ts%1300; op = bOp * ((p<120||(p>210&&p<330))?1:0.28); }
+    else if (state.fx === 7) { cT='#ff6a00'; cB='#e04800'; op = bOp*0.75; }
+    else if (state.fx === 8) { cT=`hsl(${135+45*Math.sin(t*1.4)},95%,52%)`; cB=`hsl(${175+55*Math.cos(t*1.1)},95%,48%)`; }
+    else if (state.fx === 9) { const a=(state.pix||'39ff14').split(','); cT='#'+(a[0]||'39ff14'); cB='#'+(a[8]||a[0]||'39ff14'); }
+    ct.setAttribute('stop-color',cT); cb.setAttribute('stop-color',cB);
+    claws.setAttribute('opacity',op.toFixed(2));
+    tg.setAttribute('fill',cT); tg.setAttribute('opacity',(op*0.65).toFixed(2));
+  }
+  requestAnimationFrame(animateCan);
+}
+window.addEventListener('DOMContentLoaded', initCloudApp);
+</script>
+</body>
+</html>
