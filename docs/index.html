@@ -477,7 +477,7 @@ html.light-theme .ss-track{background:rgba(0,0,0,0.12)}
     <form onsubmit="handleLogin(event)">
       <div class="field">
         <label class="lbl">Логин</label>
-        <input id="in-login" class="inp" autocomplete="username" placeholder="monster" required>
+        <input id="in-login" class="inp" autocomplete="username" placeholder="energy" required>
       </div>
       <div class="field">
         <label class="lbl">Пароль</label>
@@ -702,7 +702,7 @@ html.light-theme .ss-track{background:rgba(0,0,0,0.12)}
     <section class="island">
       <div class="sec-row">
         <span class="sec-title">Профиль и стикер</span>
-        <span id="prof-login-badge" style="font-size:12px;color:var(--accent);font-weight:700">@monster</span>
+        <span id="prof-login-badge" style="font-size:12px;color:var(--accent);font-weight:700">@energy</span>
       </div>
 
       <div class="sticker-grid" id="sticker-grid"></div>
@@ -773,7 +773,7 @@ html.light-theme .ss-track{background:rgba(0,0,0,0.12)}
       </div>
       <div class="field">
         <label class="lbl">Новый логин</label>
-        <input id="sec-login" class="inp" style="padding-right:14px" placeholder="monster">
+        <input id="sec-login" class="inp" style="padding-right:14px" placeholder="energy">
       </div>
       <div class="field">
         <label class="lbl">Новый пароль (от 4 символов)</label>
@@ -874,16 +874,16 @@ const WALL_PRESETS = [
 ];
 
 const EFFECTS = [
-  {id:0, name:'Постоянный',      desc:'Ровный выбранный цвет',   col:'#34d399'},
-  {id:1, name:'Дыхание',         desc:'Плавное затухание',       col:'#4ade80'},
-  {id:2, name:'Перетекание',     desc:'Волна между кольцами',    col:'#38bdf8'},
-  {id:3, name:'Гроза',           desc:'Вспышки молний',          col:'#e0f2fe'},
-  {id:4, name:'Живой огонь',     desc:'Тёплое пламя костра',     col:'#fb923c'},
-  {id:5, name:'Радуга',          desc:'Плавный спектр RGB',      col:'#c084fc'},
-  {id:6, name:'Пульс',           desc:'Ритм сердцебиения',       col:'#f43f5e'},
-  {id:7, name:'Тёплый ночник',   desc:'Мягкий янтарь для сна',   col:'#f59e0b'},
-  {id:8, name:'Сияние',          desc:'Северные волны',          col:'#2dd4bf'},
-  {id:9, name:'По диодам (16)',  desc:'Свой рисунок колец',      col:'#a78bfa'}
+  {id:0, name:'Постоянный',      desc:'Ровный выбранный цвет',    col:'#34d399'},
+  {id:1, name:'Дыхание',         desc:'Плавная волна вашего цвета',col:'#4ade80'},
+  {id:2, name:'Перетекание',     desc:'Волна между кольцами',     col:'#38bdf8'},
+  {id:3, name:'Гроза',           desc:'Молнии вашего оттенка',    col:'#e0f2fe'},
+  {id:4, name:'Живой огонь',     desc:'Пламя выбранного цвета',   col:'#fb923c'},
+  {id:5, name:'Радуга',          desc:'Плавный спектр RGB',       col:'#c084fc'},
+  {id:6, name:'Пульс',           desc:'Ритм сердцебиения',        col:'#f43f5e'},
+  {id:7, name:'Ночник',          desc:'Мягкое спокойное тление',  col:'#f59e0b'},
+  {id:8, name:'Сияние',          desc:'Переливы вокруг оттенка',  col:'#2dd4bf'},
+  {id:9, name:'По диодам (16)',  desc:'Свой рисунок колец',       col:'#a78bfa'}
 ];
 
 const SWATCHES = ['#39ff14','#10b981','#9b87f5','#38bdf8','#f43f5e','#fb923c','#facc15','#ffffff'];
@@ -1036,22 +1036,43 @@ function applyPickedColor(hex, fromUser=true) {
   brushHex = hex;
   if (fromUser) {
     lamp.on = true;
+    const rawHex = hex.slice(1);
     if (colorZone === 'both') {
       lamp.split = false;
       lamp.top = hex;
       lamp.bot = hex;
-      if (![0,2,6].includes(lamp.fx)) lamp.fx = 0;
-      sendLampCmd({on:1, top:hex.slice(1), bot:hex.slice(1), split:0, fx:lamp.fx});
+      if (lamp.fx === 9) {
+        lamp.pix = Array(16).fill(rawHex).join(',');
+        updateStudioDots();
+        sendLampCmd({on:1, top:rawHex, bot:rawHex, split:0, pixfill:'0:'+rawHex});
+        setTimeout(() => sendLampCmd({pixfill:'1:'+rawHex}), 60);
+      } else {
+        sendLampCmd({on:1, top:rawHex, bot:rawHex, split:0});
+      }
     } else if (colorZone === 'top') {
       lamp.split = true;
       lamp.top = hex;
-      if (![0,2,6].includes(lamp.fx)) lamp.fx = 0;
-      sendLampCmd({on:1, top:hex.slice(1), bot:lamp.bot.slice(1), split:1, fx:lamp.fx});
+      if (lamp.fx === 9) {
+        const a = (lamp.pix || '').split(','); while (a.length < 16) a.push('39ff14');
+        for (let i = 0; i < 8; i++) a[i] = rawHex;
+        lamp.pix = a.join(',');
+        updateStudioDots();
+        sendLampCmd({on:1, top:rawHex, bot:lamp.bot.slice(1), split:1, pixfill:'0:'+rawHex});
+      } else {
+        sendLampCmd({on:1, top:rawHex, bot:lamp.bot.slice(1), split:1});
+      }
     } else if (colorZone === 'bot') {
       lamp.split = true;
       lamp.bot = hex;
-      if (![0,2,6].includes(lamp.fx)) lamp.fx = 0;
-      sendLampCmd({on:1, top:lamp.top.slice(1), bot:hex.slice(1), split:1, fx:lamp.fx});
+      if (lamp.fx === 9) {
+        const a = (lamp.pix || '').split(','); while (a.length < 16) a.push('39ff14');
+        for (let i = 8; i < 16; i++) a[i] = rawHex;
+        lamp.pix = a.join(',');
+        updateStudioDots();
+        sendLampCmd({on:1, top:lamp.top.slice(1), bot:rawHex, split:1, pixfill:'1:'+rawHex});
+      } else {
+        sendLampCmd({on:1, top:lamp.top.slice(1), bot:rawHex, split:1});
+      }
     }
     updatePowerAndFxUI();
   }
@@ -1406,8 +1427,8 @@ function showLogin(errMsg='') {
 
 function enterOfflineSpace() {
   const savedAcc = JSON.parse(localStorage.getItem('sm_local_auth') || 'null');
-  const l = document.getElementById('in-login').value.trim().toLowerCase() || 'monster';
-  const p = document.getElementById('in-pass').value || 'monster123';
+  const l = document.getElementById('in-login').value.trim().toLowerCase() || 'energy';
+  const p = document.getElementById('in-pass').value || 'energy123';
   const h64 = makeAuthHash(l, p);
   if (savedAcc && savedAcc.hash64 && savedAcc.hash64 !== h64) {
     showLogin('Введите ваш локальный логин и пароль.');
@@ -1452,7 +1473,7 @@ function startSession(login, hash64, verifyOnlineFirst, remember) {
     loginWait = setTimeout(() => {
       document.getElementById('btn-login').textContent = 'Войти';
       if (!gotReply) {
-        if (hash64 === makeAuthHash('monster','monster123') && !localStorage.getItem('sm_local_auth')) {
+        if (hash64 === makeAuthHash('energy','energy123') && !localStorage.getItem('sm_local_auth')) {
           localStorage.setItem('sm_local_auth', JSON.stringify({login, hash64}));
           if (remember) localStorage.setItem('ml3_session', JSON.stringify({login, hash64}));
           openMainShell();
@@ -1693,14 +1714,15 @@ function animateRingsViz(ts) {
     const t = ts * 0.001 * (0.4 + lamp.spd / 110);
     const bOp = 0.3 + (lamp.bri / 255) * 0.7;
     let cT = lamp.top, cB = lamp.split ? lamp.bot : lamp.top, op = bOp;
-    if (lamp.fx === 1) { cT='#4ade80'; cB='#10b981'; op = bOp*(0.45+0.55*(0.5+0.5*Math.sin(t*2))); }
-    else if (lamp.fx === 2) { const w=Math.sin(t*2.6)>0; cT=w?lamp.top:'#1e293b'; cB=!w?lamp.top:'#1e293b'; }
-    else if (lamp.fx === 3) { op=(Math.sin(t*17)>0.92)?1:0.25; cT='#f0f9ff'; cB='#38bdf8'; }
-    else if (lamp.fx === 4) { cT='#fb923c'; cB='#ef4444'; op=bOp*(0.78+0.22*Math.sin(t*9)); }
-    else if (lamp.fx === 5) { const h=(ts*0.05)%360; cT=`hsl(${h},95%,60%)`; cB=`hsl(${(h+65)%360},95%,55%)`; }
-    else if (lamp.fx === 6) { const p=ts%1300; op=bOp*((p<120||(p>210&&p<330))?1:0.28); }
-    else if (lamp.fx === 7) { cT='#fbbf24'; cB='#d97706'; }
-    else if (lamp.fx === 8) { cT=`hsl(${145+40*Math.sin(t*1.3)},90%,56%)`; cB=`hsl(${195+50*Math.cos(t)},90%,54%)`; }
+    const hT = hexToHsv(cT), hB = hexToHsv(cB);
+    if (lamp.fx === 1) { op = bOp*(0.38+0.62*(0.5+0.5*Math.sin(t*2))); }
+    else if (lamp.fx === 2) { const w=Math.sin(t*2.6)>0; cT=w?cT:'#1e293b'; cB=!w?cB:'#1e293b'; }
+    else if (lamp.fx === 3) { op=(Math.sin(t*17)>0.92)?1:0.25; if(op>0.9){cT='#f8fafc';} }
+    else if (lamp.fx === 4) { op=bOp*(0.72+0.28*Math.sin(t*9.5)); }
+    else if (lamp.fx === 5) { const h=(ts*0.05)%360; cT=`hsl(${(h+hT.h)%360},${Math.max(45,hT.s)}%,58%)`; cB=`hsl(${(h+hB.h+65)%360},${Math.max(45,hB.s)}%,54%)`; }
+    else if (lamp.fx === 6) { const p=ts%1300; op=bOp*((p<120||(p>210&&p<330))?1:0.26); }
+    else if (lamp.fx === 7) { op=bOp*(0.78+0.22*Math.sin(t*1.1)); }
+    else if (lamp.fx === 8) { cT=`hsl(${(hT.h+32*Math.sin(t*1.3)+360)%360},${Math.max(55,hT.s)}%,56%)`; cB=`hsl(${(hB.h+36*Math.cos(t)+360)%360},${Math.max(55,hB.s)}%,53%)`; }
     else if (lamp.fx === 9) { const a=(lamp.pix||'39ff14').split(','); cT='#'+(a[0]||'39ff14'); cB='#'+(a[8]||a[0]||'39ff14'); }
     rt.setAttribute('stroke', cT); rb.setAttribute('stroke', cB);
     rt.setAttribute('stroke-opacity', op.toFixed(2)); rb.setAttribute('stroke-opacity', op.toFixed(2));
@@ -1803,6 +1825,12 @@ async function boot() {
   requestAnimationFrame(animateRingsViz);
 
   try {
+    const oldDef = makeAuthHash('monster', 'monster123');
+    const sOld = JSON.parse(localStorage.getItem('ml3_session') || 'null');
+    if (sOld && sOld.hash64 === oldDef) localStorage.removeItem('ml3_session');
+    const aOld = JSON.parse(localStorage.getItem('sm_local_auth') || 'null');
+    if (aOld && aOld.hash64 === oldDef) localStorage.removeItem('sm_local_auth');
+
     const s = JSON.parse(localStorage.getItem('ml3_session') || 'null');
     if (s && s.hash64 && s.hash64.length === 64) {
       startSession(s.login, s.hash64, false, true);

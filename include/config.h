@@ -78,7 +78,7 @@ struct LampPreset {
 };
 
 struct UserProfile {
-    char    login[25]       = "monster";
+    char    login[25]       = "energy";
     char    displayName[33] = "name";
     uint8_t avatarId        = 0;
     uint8_t canSkin         = 0;

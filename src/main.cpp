@@ -114,7 +114,7 @@ String computeAuthHash(const String& login, const String& pass) {
 
 void deriveAuthChannels() {
     if (authHash64.length() != 64) {
-        authHash64 = computeAuthHash("monster", "monster123");
+        authHash64 = computeAuthHash("energy", "energy123");
     }
     channelId  = authHash64.substring(0, 24);
     cmdToken   = authHash64.substring(24, 48);
@@ -271,21 +271,30 @@ void loadSettings() {
         prefs.getBytes("pix", lamp.studioLeds, sizeof(lamp.studioLeds));
     }
 
-    // Профиль и авторизация (дефолт из коробки: monster / monster123)
-    String lg = prefs.getString("alogin", "monster");
+    // Профиль и авторизация (дефолт: energy / energy123 + одноразовая миграция со старого monster)
+    String lg = prefs.getString("alogin", "energy");
     String dn = prefs.getString("pname", "name");
     if (dn.length() == 0 || dn == "Тимофей" || dn == "Timofey") {
         dn = "name";
         prefs.putString("pname", "name");
     }
+    authHash64 = prefs.getString("ahash", "");
+    if (!prefs.getBool("auth_e1", false)) {
+        lg = "energy";
+        authHash64 = computeAuthHash("energy", "energy123");
+        prefs.putString("alogin", lg);
+        prefs.putString("ahash", authHash64);
+        prefs.putBool("auth_e1", true);
+    }
+    memset(profile.login, 0, sizeof(profile.login));
+    memset(profile.displayName, 0, sizeof(profile.displayName));
     strncpy(profile.login, lg.c_str(), sizeof(profile.login) - 1);
     strncpy(profile.displayName, dn.c_str(), sizeof(profile.displayName) - 1);
     profile.avatarId = prefs.getUChar("pava", 0);
     profile.canSkin  = prefs.getUChar("pskin", 0);
 
-    authHash64 = prefs.getString("ahash", "");
     if (authHash64.length() != 64) {
-        authHash64 = computeAuthHash(profile.login, "monster123");
+        authHash64 = computeAuthHash(profile.login, "energy123");
         prefs.putString("ahash", authHash64);
     }
     deriveAuthChannels();
@@ -767,10 +776,10 @@ void setupWebRoutes() {
         server.send(302, "text/plain", "");
     });
 
-    // Публичный пинг для экрана входа (сообщает, активирован ли физический сброс 5 касаниями)
+    // Публичный пинг для экрана входа
     server.on("/api/auth/info", HTTP_GET, []() {
         bool phys = (physicalResetUntilMs > millis());
-        bool isDefault = (authHash64 == computeAuthHash("monster", "monster123"));
+        bool isDefault = (authHash64 == computeAuthHash("energy", "energy123"));
         char buf[160];
         snprintf(buf, sizeof(buf), "{\"physReset\":%s,\"isDefault\":%s}",
                  phys ? "true" : "false", isDefault ? "true" : "false");

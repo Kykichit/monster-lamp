@@ -203,13 +203,13 @@ body{
     <div class="sticker-frame"><img id="lock-st" src="/sticker-dog.png" alt=""></div>
     <div style="font-size:17px;font-weight:750;margin-bottom:4px" id="lock-name">name</div>
     <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Локальное подключение к светильнику</div>
-    <div id="default-hint" class="hint-box">Первый вход: логин <b>monster</b> / пароль <b>monster123</b></div>
+    <div id="default-hint" class="hint-box">Первый вход: логин <b>energy</b> / пароль <b>energy123</b></div>
     <div id="phys-box" class="hint-box" style="border-color:#38bdf8">
-      🔓 <b>Физический сброс активен (5 касаний)!</b>
+      🔓 <b>Физический сброс активен!</b>
       <button type="button" class="btn-accent" style="margin-top:7px;padding:9px" onclick="doPhysicalReset()">Задать как новый логин и пароль</button>
     </div>
     <form onsubmit="doLogin(event)">
-      <div class="field"><label class="lbl">Логин</label><input id="in-login" class="inp" placeholder="monster" required></div>
+      <div class="field"><label class="lbl">Логин</label><input id="in-login" class="inp" placeholder="energy" required></div>
       <div class="field"><label class="lbl">Пароль</label><input id="in-pass" type="password" class="inp" placeholder="••••••••" required><button type="button" class="eye" onclick="toggleEye('in-pass')">👁</button></div>
       <label class="chk-row" style="margin:4px 2px 13px"><input type="checkbox" id="chk-rem" checked><span>Запомнить на устройстве</span></label>
       <button type="submit" class="btn-accent">Войти</button>
@@ -356,7 +356,7 @@ body{
   <!-- ВКЛАДКА 3: ПРОФИЛЬ, ОБОИ И ПАРОЛЬ -->
   <div id="view-prof" class="tab-view">
     <section class="island">
-      <div class="sec-row"><span class="sec-title">Профиль, стикер и обои</span><b id="prof-tag" style="font-size:12px;color:var(--accent)">@monster</b></div>
+      <div class="sec-row"><span class="sec-title">Профиль, стикер и обои</span><b id="prof-tag" style="font-size:12px;color:var(--accent)">@energy</b></div>
       <div style="display:flex;gap:7px;margin-bottom:10px">
         <label class="btn-soft" style="flex:1;text-align:center">📁 Стикер / GIF<input type="file" accept="image/*,.gif,.webp" style="display:none" onchange="uploadLocalSticker(event)"></label>
         <label class="btn-soft" style="flex:1;text-align:center">🖼️ Обои / GIF<input type="file" accept="image/*,.gif,.webp" style="display:none" onchange="uploadLocalWall(event)"></label>
@@ -417,7 +417,7 @@ const EFFECTS=[
   {id:0,name:'Постоянный',col:'#34d399'},{id:1,name:'Дыхание',col:'#4ade80'},
   {id:2,name:'Перетекание',col:'#38bdf8'},{id:3,name:'Гроза',col:'#e0f2fe'},
   {id:4,name:'Живой огонь',col:'#fb923c'},{id:5,name:'Радуга',col:'#c084fc'},
-  {id:6,name:'Пульс',col:'#f43f5e'},{id:7,name:'Тёплый ночник',col:'#f59e0b'},
+  {id:6,name:'Пульс',col:'#f43f5e'},{id:7,name:'Ночник',col:'#f59e0b'},
   {id:8,name:'Сияние',col:'#2dd4bf'},{id:9,name:'По диодам (16)',col:'#a78bfa'}
 ];
 const SWATCHES=['#39ff14','#10b981','#9b87f5','#38bdf8','#f43f5e','#fb923c','#facc15','#ffffff'];
@@ -492,10 +492,20 @@ function drawPicker(hex){
 function pickColor(hex,send=true){
   hex=hex.toLowerCase();brush=hex;
   if(send){
-    state.on=true;
-    if(zone==='both'){state.split=false;state.top=hex;state.bot=hex;if(![0,2,6].includes(state.fx))state.fx=0;queueSet({on:1,top:hex.slice(1),bot:hex.slice(1),split:0,fx:state.fx});}
-    else if(zone==='top'){state.split=true;state.top=hex;if(![0,2,6].includes(state.fx))state.fx=0;queueSet({on:1,top:hex.slice(1),bot:state.bot.slice(1),split:1,fx:state.fx});}
-    else if(zone==='bot'){state.split=true;state.bot=hex;if(![0,2,6].includes(state.fx))state.fx=0;queueSet({on:1,top:state.top.slice(1),bot:hex.slice(1),split:1,fx:state.fx});}
+    state.on=true;const rh=hex.slice(1);
+    if(zone==='both'){
+      state.split=false;state.top=hex;state.bot=hex;
+      if(state.fx===9){state.pix=Array(16).fill(rh).join(',');updateStudio();queueSet({on:1,top:rh,bot:rh,split:0,pixfill:'0:'+rh});setTimeout(()=>queueSet({pixfill:'1:'+rh}),60);}
+      else queueSet({on:1,top:rh,bot:rh,split:0});
+    }else if(zone==='top'){
+      state.split=true;state.top=hex;
+      if(state.fx===9){const a=(state.pix||'').split(',');while(a.length<16)a.push('39ff14');for(let i=0;i<8;i++)a[i]=rh;state.pix=a.join(',');updateStudio();queueSet({on:1,top:rh,bot:state.bot.slice(1),split:1,pixfill:'0:'+rh});}
+      else queueSet({on:1,top:rh,bot:state.bot.slice(1),split:1});
+    }else if(zone==='bot'){
+      state.split=true;state.bot=hex;
+      if(state.fx===9){const a=(state.pix||'').split(',');while(a.length<16)a.push('39ff14');for(let i=8;i<16;i++)a[i]=rh;state.pix=a.join(',');updateStudio();queueSet({on:1,top:state.top.slice(1),bot:rh,split:1,pixfill:'1:'+rh});}
+      else queueSet({on:1,top:state.top.slice(1),bot:rh,split:1});
+    }
   }
   drawPicker(hex);
 }
@@ -559,6 +569,9 @@ async function init(){
   requestAnimationFrame(animViz);
 
   try{
+    const oldDef=makeAuthHash('monster','monster123');
+    const s0=JSON.parse(localStorage.getItem('ml3_session')||'null');
+    if(s0&&s0.hash64===oldDef)localStorage.removeItem('ml3_session');
     const s=JSON.parse(localStorage.getItem('ml3_session')||'null');
     if(s && s.hash64 && s.hash64.length===64){
       session={login:s.login,hash64:s.hash64,tok:s.hash64.substring(24,48)};
@@ -696,11 +709,15 @@ function animViz(ts){
   else{
     const t=ts*0.001*(0.4+state.spd/110),bOp=0.3+(state.bri/255)*0.7;
     let cT=state.top,cB=state.split?state.bot:state.top,op=bOp;
-    if(state.fx===1){cT='#4ade80';cB='#10b981';op=bOp*(0.45+0.55*(0.5+0.5*Math.sin(t*2)));}
-    else if(state.fx===4){cT='#fb923c';cB='#ef4444';}
-    else if(state.fx===5){const h=(ts*0.05)%360;cT=`hsl(${h},95%,60%)`;cB=`hsl(${(h+65)%360},95%,55%)`;}
-    else if(state.fx===7){cT='#fbbf24';cB='#d97706';}
-    else if(state.fx===8){cT=`hsl(${145+40*Math.sin(t*1.3)},90%,56%)`;cB=`hsl(${195+50*Math.cos(t)},90%,54%)`;}
+    const hT=hexToHsv(cT),hB=hexToHsv(cB);
+    if(state.fx===1){op=bOp*(0.38+0.62*(0.5+0.5*Math.sin(t*2)));}
+    else if(state.fx===2){const w=Math.sin(t*2.6)>0;cT=w?cT:'#1e293b';cB=!w?cB:'#1e293b';}
+    else if(state.fx===3){op=(Math.sin(t*17)>0.92)?1:0.25;}
+    else if(state.fx===4){op=bOp*(0.72+0.28*Math.sin(t*9.5));}
+    else if(state.fx===5){const h=(ts*0.05)%360;cT=`hsl(${(h+hT.h)%360},${Math.max(45,hT.s)}%,58%)`;cB=`hsl(${(h+hB.h+65)%360},${Math.max(45,hB.s)}%,54%)`;}
+    else if(state.fx===6){const p=ts%1300;op=bOp*((p<120||(p>210&&p<330))?1:0.26);}
+    else if(state.fx===7){op=bOp*(0.78+0.22*Math.sin(t*1.1));}
+    else if(state.fx===8){cT=`hsl(${(hT.h+32*Math.sin(t*1.3)+360)%360},${Math.max(55,hT.s)}%,56%)`;cB=`hsl(${(hB.h+36*Math.cos(t)+360)%360},${Math.max(55,hB.s)}%,53%)`;}
     else if(state.fx===9){const a=(state.pix||'39ff14').split(',');cT='#'+(a[0]||'39ff14');cB='#'+(a[8]||a[0]||'39ff14');}
     rt.setAttribute('stroke',cT);rb.setAttribute('stroke',cB);core.setAttribute('fill',cT);core.setAttribute('fill-opacity',(op*0.9).toFixed(2));
     halo.style.background=`radial-gradient(circle,${cT} 0%,${cB} 55%,transparent 72%)`;halo.style.opacity=(op*0.5).toFixed(2);
