@@ -684,62 +684,29 @@ void updateCloudMqtt() {
     }
 }
 
-// ======================== СЕНСОР TTP223 ==================================
+// ======================== СЕНСОР TTP223 (ТОЛЬКО ВКЛ / ВЫКЛ) ==============
 void updateTouchSensor() {
     const uint32_t now = millis();
     const bool raw = (digitalRead(PIN_TOUCH) == HIGH);
 
-    if (raw != touchRawLast) { touchRawLast = raw; touchEdgeMs = now; }
+    if (raw != touchRawLast) {
+        touchRawLast = raw;
+        touchEdgeMs = now;
+    }
 
-    if ((now - touchEdgeMs) >= TOUCH_DEBOUNCE_MS && raw != touchStable) {
+    if ((now - touchEdgeMs) >= 35 && raw != touchStable) {
         touchStable = raw;
         if (touchStable) {
-            touchPressMs = now; isHolding = false; dimAccumulator = lamp.brightness;
-            totalTouches++; lastTouchEventMs = now;
-            pulseStatusLed(40); mqttStateDirty = true;
+            if (now - touchReleaseMs >= 400) {
+                lamp.powerOn = !lamp.powerOn;
+                totalTouches++;
+                lastTouchEventMs = now;
+                pulseStatusLed(60);
+                markStateChanged(true);
+            }
         } else {
             touchReleaseMs = now;
-            if (isHolding) { isHolding = false; dimDirection = -dimDirection; markStateChanged(true); }
-            else clickCount++;
         }
-    }
-
-    if (touchStable) {
-        if (!isHolding && (now - touchPressMs >= TOUCH_HOLD_START_MS)) {
-            isHolding = true; clickCount = 0;
-            if (!lamp.powerOn) { lamp.powerOn = true; dimAccumulator = 15.0f; dimDirection = 1; }
-            lastHoldStepMs = now;
-        }
-        if (isHolding) {
-            uint32_t dt = now - lastHoldStepMs; lastHoldStepMs = now;
-            dimAccumulator += dimDirection * ((245.0f * dt) / (float)TOUCH_DIM_SWEEP_MS);
-            if (dimAccumulator >= 255.0f) { dimAccumulator = 255.0f; dimDirection = -1; pulseStatusLed(25); }
-            else if (dimAccumulator <= 8.0f) { dimAccumulator = 8.0f; dimDirection = 1; pulseStatusLed(25); }
-            lamp.brightness = (uint8_t)dimAccumulator;
-        }
-    }
-
-    if (!touchStable && clickCount > 0 && (now - touchReleaseMs >= TOUCH_MULTICLICK_MS)) {
-        if (clickCount == 1) {
-            lamp.powerOn = !lamp.powerOn;
-        } else if (clickCount == 2) {
-            lamp.powerOn = true;
-            lamp.effect = (lamp.effect + 1) % FX_COUNT;
-        } else if (clickCount == 3 || clickCount == 4) {
-            lamp.powerOn = true;
-            lamp.paletteIndex = (lamp.paletteIndex + 1) % PALETTE_COUNT;
-            lamp.colorTop = MONSTER_PALETTE[lamp.paletteIndex];
-            if (!lamp.splitColors) lamp.colorBottom = lamp.colorTop;
-            if (lamp.effect != FX_STATIC && lamp.effect != FX_REACTOR && lamp.effect != FX_HEARTBEAT) lamp.effect = FX_STATIC;
-        } else if (clickCount >= 5) {
-            // 5 БЫСТРЫХ КАСАНИЙ: включает точку Monster-Lamp И разрешает физический сброс забытого пароля на 5 мин!
-            enableSetupAp(300000UL);
-            physicalResetUntilMs = now + 300000UL;
-            effects.triggerBeacon({0, 210, 255}, 3);
-        }
-        clickCount = 0;
-        pulseStatusLed(70);
-        markStateChanged(true);
     }
 }
 
